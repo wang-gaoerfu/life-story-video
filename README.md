@@ -69,6 +69,7 @@
 python skill/scripts/init_project.py ./_demo --title "环境自测" --demo
 python skill/scripts/render.py ./_demo/project.json --draft --force   # --force 跳过四道确认闸门，仅自测用
 python skill/scripts/qc.py     ./_demo/project.json
+python tests/test_preset_match.py                            # 配方回归：35 条素材是否落到该落的配方
 ```
 
 出一段 13 秒占位片，中文字幕正常，就说明这台机器能干活。
@@ -209,6 +210,7 @@ life-story-video/
 │   │   ├── storyboard-and-prompts.md  # 分镜表格式、图像/视频/配音提示词
 │   │   ├── motion-and-dialogue.md     # 动态镜头公式、循环方式、对白、音色表
 │   │   ├── music-and-mix.md           # BGM 选曲与混音参数
+│   │   ├── photo-restore.md           # 老照片修复/上色：分档判断、提示词、验收、边界
 │   │   └── qc-checklist.md            # 交付前检查清单
 │   ├── data/
 │   │   ├── style-presets.json         # 40 套风格配方 + 10 组配色
@@ -231,6 +233,10 @@ life-story-video/
 ├── examples/
 │   ├── 示例-小辉的一生/                 # archive / script / storyboard / project.json
 │   └── preview/banner.png             # 项目封面（自制生成图）
+├── tests/                             # 开发期回归，不进宿主安装目录
+│   ├── test_preset_match.py           # 配方 / 地域 / 性格匹配，35 条脱敏素材
+│   ├── preset_cases.json / modifier_cases.json
+│   └── smoke_long.py                  # 100 秒 13 镜分段渲染冒烟，验 --segment-seconds 与 --assemble
 ```
 
 ---

@@ -303,6 +303,7 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 - `references/music-and-mix.md`：BGM 情绪选曲表、混音参数、授权登记
 - `references/style-recipes.md`：40 套风格配方（含混搭/覆盖/custom）、地域与性格修饰层、时代烙印表、叙事结构选型、母题与音乐定法、方法论出处
 - `references/qc-checklist.md`：交付前检查清单（含退休场景专项与叙事一致性）
+- `references/photo-restore.md`：老照片修复/上色的分档判断、提示词写法、四条验收标准与禁止修复的边界
 
 ## 脚本
 
@@ -310,6 +311,7 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 |---|---|
 | `scripts/init_project.py` | 建项目骨架；`--demo` 生成占位素材，可零依赖自测 |
 | `scripts/photo_prep.py` | 照片体检、联系表、9:16 / 16:9 安全区批处理 |
+| 仓库根 `tests/test_preset_match.py` | 配方/地域/性格回归：35 条素材，改 tags 或加配方后必跑 |
 | `scripts/brief.py` | 创作简报：匹配配方、十一件事清单、锁定 style/narrative、自动过 brief 闸门 |
 | `scripts/prompt_build.py` | 按 characters/era_props/scenes 批量生成自然语言提示词，保证锚点逐字一致 |
 | `scripts/estimate.py` | 生成前的成本估算与报价参考 |

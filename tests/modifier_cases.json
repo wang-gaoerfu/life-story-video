@@ -1,0 +1,18 @@
+[
+  {"name": "哈尔滨的炕", "text": "家在哈尔滨，冬天屋里烧火墙，窗玻璃上结霜，出门是雪。", "region": "northeast", "persona": "any"},
+  {"name": "舟山群岛", "text": "生在舟山群岛，出门就是海，晒渔网，修船。", "region": "jiangnan", "persona": "any"},
+  {"name": "陕北窑洞", "text": "住在陕北的窑洞里，黄土坡上种糜子，风大尘多。", "region": "northwest", "persona": "any"},
+  {"name": "广州骑楼", "text": "在广州的骑楼下长大，榕树遮着街，屋里吊扇一直转。", "region": "lingnan", "persona": "any"},
+  {"name": "重庆吊脚楼", "text": "重庆山城，石阶一级一级，吊脚楼靠着江，雾天看不见对岸。", "region": "southwest", "persona": "any"},
+  {"name": "豫东麦地", "text": "豫东平原，村口一片麦地，麦收时全家下地，场上晒粮。", "region": "central-plains", "persona": "any"},
+  {"name": "戈壁牧场", "text": "在戈壁边上放牧，天亮得早，白杨成排，土房墙很厚。", "region": "xinjiang", "persona": "any"},
+  {"name": "北京胡同", "text": "住北京胡同里的四合院，门口一棵槐树，冬天生煤球炉。", "region": "north", "persona": "any"},
+
+  {"name": "话少的人", "text": "他话少，一天说不了几句，听人说话先看对方一眼。", "region": "any", "persona": "stoic"},
+  {"name": "嗓门大的人", "text": "她爱笑，嗓门大，见谁都招呼，进屋先给人倒水。", "region": "any", "persona": "warm"},
+  {"name": "板正的人", "text": "他板正，衣服扣子扣到最上面，东西摆得整整齐齐。", "region": "any", "persona": "strict"},
+  {"name": "急脾气的人", "text": "他脾气急，做事利索，话没说完手已经动了。", "region": "any", "persona": "quick"},
+  {"name": "爱琢磨的人", "text": "他手巧，爱琢磨，东西坏了先自己修，修不好才叫人。", "region": "any", "persona": "tinkerer"},
+  {"name": "爱开玩笑的人", "text": "他爱开玩笑，说话带笑，爱拍人肩膀。", "region": "any", "persona": "humorous"},
+  {"name": "慢性子的人", "text": "她是慢性子，说话轻，动作慢，从不着急。", "region": "any", "persona": "gentle"}
+]

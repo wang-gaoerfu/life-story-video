@@ -123,13 +123,27 @@ REGIONS = MODIFIERS["regions"]
 PERSONAS = MODIFIERS["personas"]
 
 
+def _clean_negation(text, tags):
+    """把"不着急""没脾气""不算热闹"这类否定说法挖掉，避免把否定当肯定。
+
+    只做最朴素的前缀判断，不做句法分析；漏判顶多退回 other，不会反向误判。
+    """
+    out = text
+    for t in tags:
+        for neg in ("从不", "从来不", "不太", "不算", "不", "没", "没有", "别"):
+            out = out.replace(neg + t, "＿" * (len(neg) + len(t)))
+    return out
+
+
 def suggest_region(text):
     """按地名/生活场景词猜地域，猜不出就返回 other。"""
     best, best_hits = "other", []
+    all_tags = [t for r in REGIONS.values() for t in (r.get("tags") or [])]
+    body = _clean_negation(text, all_tags)
     for key, r in REGIONS.items():
         if key == "other":
             continue
-        hits = [t for t in r.get("tags") or [] if t and t in text]
+        hits = [t for t in r.get("tags") or [] if t and t in body]
         if len(hits) > len(best_hits):
             best, best_hits = key, hits
     return best, best_hits
@@ -137,10 +151,12 @@ def suggest_region(text):
 
 def suggest_persona(text):
     best, best_hits = "other", []
+    all_tags = [t for p in PERSONAS.values() for t in (p.get("tags") or [])]
+    body = _clean_negation(text, all_tags)
     for key, p in PERSONAS.items():
         if key == "other":
             continue
-        hits = [t for t in p.get("tags") or [] if t and t in text]
+        hits = [t for t in p.get("tags") or [] if t and t in body]
         if len(hits) > len(best_hits):
             best, best_hits = key, hits
     return best, best_hits
@@ -255,6 +271,31 @@ def build_md(pj, facts, presets, ranked):
     A("- 对白：%d 句" % facts["dialogues"])
     A("- 照片：%d 张%s" % (len(facts["photos"]), "" if facts["photos"] else "（**photos/ 还是空的，先去要照片**）"))
     A("- 目标时长：%s" % ("%s 秒" % facts["target"] if facts["target"] else "未设定"))
+    # 时长预算：先算出"这条片大概要几镜、每镜几个字"，谈故事时就有硬约束
+    scn0 = SCENES.get((pj.get("brief") or {}).get("scene") or "retire", SCENES["retire"])
+    tgt = int(scn0.get("target") or 180)
+    sec_per_shot = 8.0
+    wps = 4.5
+    shots = max(6, int(round(tgt / sec_per_shot)))
+    per_shot = int(sec_per_shot * wps)
+    have = len([s for s in facts["scenes"] if s.get("type") not in ("title", "endcard")])
+    A("- 时长预算：按「%s」的建议 %d 分钟、单镜 %.0f 秒算 → 约 **%d 镜**，每镜旁白 %d-%d 字"
+      % (scn0["name"], tgt // 60, sec_per_shot, shots, per_shot - 4, per_shot + 4))
+    if have and have < shots * 0.6:
+        A("  （现在只有 %d 个镜头，讲不满这个时长；要么加节点，要么把时长压短）" % have)
+    elif have > shots * 1.4:
+        A("  （现在有 %d 个镜头，超过预算：单镜会短到 5 秒以下，观众跟不上）" % have)
+    budget_sec = facts["target"] or SCENES["retire"]["target"]
+    budget_shots = max(6, int(round(budget_sec * 4.5 / 34)))
+    A("- 时长预算：按 %d 秒（%d 分钟）算，约 %d 镜、每镜 30-38 字旁白（中文 4.5 字/秒）"
+      % (budget_sec, max(1, budget_sec // 60), budget_shots))
+    real_shots = len([s for s in facts["scenes"] if s.get("type") not in ("title", "endcard")])
+    if real_shots:
+        gap = real_shots - budget_shots
+        if abs(gap) >= max(2, budget_shots * 0.25):
+            A("- 现有分镜 %d 镜，与预算差 %+d 镜：%s"
+              % (real_shots, gap,
+                 "镜数偏少，单镜会被拉长，要考虑加事或加空镜" if gap < 0 else "镜数偏多，每镜只剩 4 秒左右，观众跟不上"))
     A("")
     zero = bool(ranked) and ranked[0][0] == 0
     reg_guess, reg_hits = suggest_region(facts["text"])

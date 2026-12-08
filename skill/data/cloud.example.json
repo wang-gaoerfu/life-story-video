@@ -1,0 +1,86 @@
+{
+  "_说明": [
+    "复制这个文件到你的项目目录，改名 cloud.json，只改 provider 那一行决定走哪条路。",
+    "四套都写好了，用不上的不要删——留着当备份，换后端时改一行就行。",
+    "密钥一律走环境变量：token_env 写变量名，headers 里写 ${VAR}，不要把 key 写进这个文件。",
+    "先跑 python scripts/lipsync.py 项目/project.json --dry-run 看请求对不对，再去掉 --dry-run 真跑。"
+  ],
+  "lipsync": {
+    "provider": "ssh",
+    "ssh": {
+      "host": "换成你的云机公网 IP",
+      "port": 22,
+      "user": "root",
+      "key": "C:/Users/you/.ssh/id_rsa",
+      "workdir": "/root/lsv",
+      "run": "cd /root/wav2lip && python inference.py --checkpoint checkpoints/wav2lip_gan.pth --face {video} --audio {audio} --outfile {out}",
+      "timeout": 1800,
+      "_注释": "仙宫云/AutoDL/揽睿 随便挑一家，选带 Wav2Lip 或 SadTalker 的镜像，把公网地址和端口填这里。按小时计费，跑完记得销毁实例。",
+      "cost": {
+        "hourly": 2.5,
+        "minutes_per_clip": 2.5,
+        "_注释": "4090D 24G 约 1.99 元/时、4090 24G 约 2.39 元/时、48G 约 3.29 元/时（以平台实时价为准）；minutes_per_clip 含排队与重试，估 2-3 分钟"
+      }
+    },
+    "comfyui": {
+      "base": "http://换成云机地址:8188",
+      "workflow": "workflows/lipsync.json",
+      "poll_interval": 2,
+      "timeout": 1800,
+      "_注释": "云上 ComfyUI 的 /prompt 接口。工作流里把视频节点和音频节点的值写成 {{video}} {{audio}}，脚本会自动替换成上传后的文件名。"
+    },
+    "http": {
+      "url": "https://api.example.com/v1/lipsync",
+      "token_env": "LIPSYNC_TOKEN",
+      "auth_header": "Authorization: Bearer {token}",
+      "field_map": {
+        "video": "video",
+        "audio": "audio"
+      },
+      "result_path": "data.output",
+      "status_path": "data.status",
+      "id_path": "data.id",
+      "poll_path": "https://api.example.com/v1/jobs/{id}",
+      "done_values": [
+        "succeeded",
+        "completed"
+      ],
+      "poll_interval": 3,
+      "timeout": 1800,
+      "_注释": "WaveSpeed 这类聚合平台、自家服务、内网推理机都走这个。字段名按对方文档改 field_map 和 result_path。"
+    },
+    "replicate": {
+      "api_base": "https://api.replicate.com/v1",
+      "token_env": "REPLICATE_API_TOKEN",
+      "version": "换成 wav2lip 模型的 version id",
+      "input_map": {
+        "video": "face",
+        "audio": "audio"
+      },
+      "poll_interval": 5,
+      "timeout": 1800,
+      "_注释": "Replicate 只收公网 URL；本地文件走 ssh 或 comfyui 更省事。用 model 字段也可以写成 owner/name。"
+    }
+  },
+  "faceswap": {
+    "provider": "comfyui",
+    "comfyui": {
+      "base": "http://换成云机地址:8188",
+      "workflow": "workflows/faceswap.json",
+      "poll_interval": 2,
+      "timeout": 900,
+      "_注释": "跨年龄一致性：先按锚点生成，再用锚点脸换回生成图的脸上。工作流用 {{image}} 和 {{face}} 占位。"
+    },
+    "http": {
+      "url": "https://api.example.com/v1/faceswap",
+      "token_env": "FACESWAP_TOKEN",
+      "field_map": {
+        "image": "target",
+        "face": "source"
+      },
+      "result_path": "output.url",
+      "poll_interval": 3,
+      "timeout": 900
+    }
+  }
+}

@@ -54,6 +54,25 @@ def load_pricing(path):
     return merged
 
 
+def read_rental(root):
+    """从项目 cloud.json 里读租机时价（元/小时）：lipsync.<provider>.cost.hourly 或顶层 rental.hourly。"""
+    p = Path(root) / "cloud.json"
+    if not p.exists():
+        return None
+    try:
+        cfg = json.loads(p.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return None
+    for kind in ("lipsync", "faceswap"):
+        node = cfg.get(kind) or {}
+        sub = node.get(node.get("provider") or "") or {}
+        hourly = (sub.get("cost") or {}).get("hourly")
+        if hourly:
+            return float(hourly)
+    hourly = (cfg.get("rental") or {}).get("hourly")
+    return float(hourly) if hourly else None
+
+
 def wav_seconds(p):
     try:
         with wave.open(str(p), "rb") as w:
@@ -73,6 +92,11 @@ def main():
     ap.add_argument("--retry", type=float, default=1.6,
                     help="重试系数：生成通常要试几次才对，默认 1.6（即按 60%% 额外开销算）")
     ap.add_argument("--draft", action="store_true", help="动态镜头按 draft（低分辨率）单价算")
+    ap.add_argument("--rental", type=float, default=None,
+                    help="租机单价（元/小时）。给了就按租机算对口型，不再用 pricing 的每秒单价")
+    ap.add_argument("--minutes-per-clip", type=float, default=None,
+                    help="租机时一个镜头（含排队、失败重试）平均耗时，默认读 cloud.json，没有就按 2.5 分钟")
+    ap.add_argument("--faceswap", action="store_true", help="把换脸/锁脸也算进成本（按每镜 0.4 分钟估）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
@@ -80,6 +104,7 @@ def main():
     root = pj_path.parent
     pj = json.loads(pj_path.read_text(encoding="utf-8-sig"))
     price = load_pricing(args.pricing)
+    rental_hourly = args.rental
 
     scenes = pj.get("scenes", [])
     n_photo = n_clip = n_card = 0
@@ -136,6 +161,19 @@ def main():
     lip_cost = 0.0
     if pj.get("lipsync_enabled"):
         lip_cost = (nar_secs + dlg_secs) * float(price["lipsync"].get("per_second", 0))
+
+    # 租机模式：租来的 GPU 按小时计费，一个镜头花的是"机时"，不是"秒数×单价"
+    rental = rental_hourly or read_rental(root)
+    rental_hours = 0.0
+    rental_cost = 0.0
+    if rental and n_clip:
+        mpc = args.minutes_per_clip or 2.5
+        rental_hours = n_clip * mpc / 60.0
+        if args.faceswap:
+            rental_hours += n_photo * 0.4 / 60.0
+        rental_cost = rental_hours * rental
+        lip_cost = rental_cost
+
     subtotal = img_cost + vid_cost + tts_cost + lip_cost
     cur = price.get("currency", "CNY")
 
@@ -152,6 +190,7 @@ def main():
             "video": round(vid_cost, 2),
             "tts": round(tts_cost, 2),
             "lipsync": round(lip_cost, 2),
+            "rental_hours": round(rental_hours, 2) if rental else 0.0,
             "subtotal": round(subtotal, 2),
             "retry_factor": args.retry,
         },
@@ -178,7 +217,13 @@ def main():
     print("  动态 %.1f 秒 × %.2f = %.2f" % (clip_secs, float(price["video"].get(vkey, 0)), vid_cost))
     print("  配音 %d 字          = %.2f" % (nar_chars + dlg_chars, tts_cost))
     if lip_cost:
-        print("  对口型             = %.2f" % lip_cost)
+        if rental:
+            print("  对口型（租机 %.2f 元/时 × %.2f 机时） = %.2f"
+                  % (rental, rental_hours, lip_cost))
+            print("    切段跑完记得销毁实例：漏关一夜就是 %.2f 元"
+                  % (rental * 12))
+        else:
+            print("  对口型             = %.2f" % lip_cost)
     print("  ------------------------------")
     print("  小计               = %.2f %s" % (subtotal, cur))
     print("")

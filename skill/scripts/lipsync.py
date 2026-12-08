@@ -135,6 +135,10 @@ def main():
     ap.add_argument("--cmd", default=None,
                     help="外部命令模板，可用占位符 {video} {audio} {out}")
     ap.add_argument("--engine", default="wav2lip", help="引擎名，仅用于记录")
+    ap.add_argument("--provider", default=None,
+                    choices=["local", "ssh", "comfyui", "replicate", "http"],
+                    help="ssh=租的 GPU 机，comfyui=云 ComfyUI，http=任意 REST（WaveSpeed 等），local=本机 --cmd")
+    ap.add_argument("--config", default=None, help="cloud.json 路径，默认找项目目录下的 cloud.json")
     ap.add_argument("--include-narration", action="store_true",
                     help="把旁白也算进对口型音频（默认只对口白）")
     ap.add_argument("--dry-run", action="store_true")
@@ -167,6 +171,24 @@ def main():
         return
 
     patches = {}
+    cloud_cfg, cloud_path, cloud_prov = {}, None, None
+    if args.provider and args.provider != "local":
+        import cloud as cloud_mod
+        cloud_cfg, cloud_path = cloud_mod.load_config(args.config, root)
+        b, cloud_prov = cloud_mod.backend(cloud_cfg, "lipsync")
+        if not b:
+            print("! 没找到 lipsync 的后端配置（%s）。复制 skill/data/cloud.example.json 到项目下改名 cloud.json"
+                  % (cloud_path or "项目/cloud.json"))
+            return
+        cfg_prov = b.get("provider")
+        if cfg_prov and cfg_prov != args.provider:
+            print("! cloud.json 里写的是 %s，命令行给的是 %s，以 cloud.json 为准（改一处，别两处打架）"
+                  % (cfg_prov, args.provider))
+        cloud_prov = cfg_prov or args.provider
+        b = dict(b)
+        b["_root"] = str(root)
+        print("后端：%s%s" % (cloud_prov, "（%s）" % cloud_path if cloud_path else ""))
+
     for sc in targets:
         sid = sc["id"]
         audio, dur = build_line_audio(root, build, sc, args.include_narration)
@@ -179,14 +201,31 @@ def main():
         print("      音频 %s（%.2f 秒）" % (audio.relative_to(root), dur))
         print("      输出 %s" % out.relative_to(root))
 
-        if args.dry_run or not args.cmd:
+        if cloud_prov:
+            try:
+                res = cloud_mod.run(cloud_prov, b, {"video": video, "audio": audio}, out,
+                                    params={"engine": args.engine}, dry=args.dry_run)
+            except cloud_mod.CloudError as e:
+                print("      ! 云端失败：%s" % str(e)[-600:])
+                print("        换后端：--provider ssh（自己租机）/ comfyui / http，或改 cloud.json")
+                continue
+            if res.get("plan"):
+                print("      dry-run 计划：")
+                print(json.dumps(res["plan"], ensure_ascii=False, indent=6))
+                if res.get("curl"):
+                    print("      等价命令：" + res["curl"])
+                print("      OK 配置不对会在这里暴露，不会白花钱。去掉 --dry-run 才真跑。")
+            if not res.get("ok"):
+                continue
+        elif args.dry_run or not args.cmd:
             sample = ("python E:/wav2lip/inference.py --checkpoint E:/wav2lip/checkpoints/wav2lip_gan.pth "
                       "--face \"%s\" --audio \"%s\" --outfile \"%s\""
                       % (video, audio, out))
-            print("      未提供 --cmd，下面是可以直接改路径使用的命令模板：")
-            print("      " + sample)
-            print("      手动路线：把 %s 和 %s 丢进剪映/可灵/任意对口型工具，"
-                  "对齐后导出 1080x1920 到 %s" % (sc.get("src"), audio.name, out.relative_to(root)))
+            print("      未提供 --cmd / --provider，三条路任选：")
+            print("        1) 本机模型：--cmd \"" + sample.replace(str(root) + "\\", "") + "\"")
+            print("        2) 租机/云 API：--provider ssh|comfyui|http，配置见 skill/data/cloud.example.json")
+            print("        3) 手动：把 %s 和 %s 丢进剪映数字人/可灵/任意对口型工具，导出到 %s"
+                  % (sc.get("src"), audio.name, out.relative_to(root)))
             (build / ("lipsync_%s.txt" % sid)).write_text(sample + "\n", encoding="utf-8")
         else:
             cmd = (args.cmd.replace("{video}", str(video))

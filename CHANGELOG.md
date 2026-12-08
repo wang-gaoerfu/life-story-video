@@ -4,6 +4,33 @@
 
 ---
 
+## 未发布
+
+### 修掉的真问题
+
+- `render.py`：`src` 为空时不再把项目根目录当素材；没有字幕条时剥离悬空的 `[bg]` 标签，修掉 `zoompan ... output 0 (bg) unconnected`。模板项目现在开箱即可出片。
+- `init_project.py`：模板 `src` 改为空并附待办说明，补建 `renders/`，不再指向不存在的示例照片。
+- `photo_prep.py --apply`：`--fit` 结果按文件名自动写回 `scenes[].src`，不用手改 JSON。
+- `qc.py`：BGM 授权增加 `expires` 到期校验，过期直接拦住交付。
+- `estimate.py`：无 `--pricing` 时自动读 `data/pricing.json`；新增 `--rental` / `--minutes-per-clip` / `--faceswap`，按租机机时算对口型与换脸成本，并提示销毁实例。
+- `brief.py`：简报新增时长预算行，按场合建议时长折算镜数与每镜字数，偏离 60%–140% 时提示。
+- `modifiers.json`：岭南去掉过泛的 `南方`/`打工`，东北补 `辽北`/`辽南`/`辽东`/`辽西`/`松嫩平原`，修正"去南方打工被判成岭南"。
+
+### 本机没有的，改用云
+
+- 新增 `scripts/cloud.py`：四种后端——`ssh`（仙宫云/AutoDL 等租机）、`comfyui`（云上工作流）、`http`（任意 REST/聚合平台）、`replicate`。一份 `cloud.json` 四套并存，改 `provider` 一行切换；`--dry-run` 打印请求与等价 curl。
+- `lipsync.py` 支持 `--provider ssh|comfyui|http|replicate`，不再要求本机装模型。
+- 新增 `scripts/faceswap.py`：用锚点照片把生成图的脸换回来，作为跨年龄一致性 L3。
+- 新增 `data/cloud.example.json`：四套后端配置模板，含 `cost.hourly` / `minutes_per_clip`。
+
+### 测试与文档
+
+- 新增 `tests/test_preset_match.py`（配方/地域/性格 35 条回归）与 `tests/smoke_long.py`（100 秒 13 镜分段渲染冒烟，验 `--segment-seconds` 与 `--only`）。
+- 新增 `tests/test_cloud_providers.py`：四后端 dry-run 的离线测试，11 条，不联网。
+- 新增 `docs/14-云服务接入.md`：四条路对比、租机价钱、锁脸三层、排错表、合规红线。
+- 新增 `skill/references/photo-restore.md`：老照片修复/上色的分档判断、提示词、四条验收、禁止修复的边界。
+- 3 分 20 秒 / 26 镜合成项目实测分段渲染：切 2 段、30 秒出片、200.00 秒成片、QC 通过。
+
 ## v1.5.0 — 2026-12-08
 
 这一版把技能包从"通用人生短片"明确收拢到**退休人群**，并把"不像模板"这件事做成结构。

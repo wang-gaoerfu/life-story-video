@@ -212,11 +212,27 @@ python scripts/estimate.py <项目目录>/project.json --retry 2.0 --json
 ### 10. 对口型（可选，只在有对白的动态镜头上）
 
 ```bash
-python scripts/lipsync.py <项目目录>/project.json --dry-run
-python scripts/lipsync.py <项目目录>/project.json --scene s03 --cmd "<你的对口型命令，用 {video} {audio} {out}>" --write
+python scripts/lipsync.py <项目目录>/project.json --dry-run              # 先看请求，不花钱
+python scripts/lipsync.py <项目目录>/project.json --provider ssh --write  # 租的 GPU 机
+python scripts/lipsync.py <项目目录>/project.json --provider comfyui      # 云 ComfyUI
+python scripts/lipsync.py <项目目录>/project.json --provider http         # 任意 REST / 聚合平台
+python scripts/lipsync.py <项目目录>/project.json --scene s03 --cmd "<本机命令 {video} {audio} {out}>" --write
 ```
 
-没有本地模型也能用：`--dry-run` 会准备好 `build/lip_s03.wav` 并打印手动路线（剪映/可灵等），导出到 `clips/s03_lip.mp4` 后 `--write` 写回即可。`render.py` 会自动优先用对口型视频。**默认不是逐字对口型**，是"人在动 + 有人在说话"；真对口型要外部工具。
+**没有本机模型不等于做不了**：`scripts/cloud.py` 支持四种后端——`ssh`（仙宫云/AutoDL/揽睿 租机，2-4 元/时，最省）、`comfyui`（云上工作流）、`http`（WaveSpeed 这类聚合 API）、`replicate`（按次，只收公网 URL）。配置复制 `data/cloud.example.json` 到项目下改名 `cloud.json`，四套并存、改 `provider` 一行切换。先 `--dry-run` 看请求与等价 curl，再真跑。方法与排错见 `docs/14-云服务接入.md`。
+
+`render.py` 会自动优先用 `clips/<id>_lip.mp4`。**不想花钱也可以不做**：默认是"人在动 + 有人在说话"，旁白为主、对白少而短，观感同样成立；真要做逐字对口型时再走上面任一条。
+
+### 10.5 锁脸（跨年龄一致性，只有"一眼不像本人"时才做）
+
+L1 锚点文字管粗特征，L2 生成时带参考图管轮廓，L3 换脸管五官。三层不用全上：
+
+```bash
+python scripts/faceswap.py <项目目录>/project.json --anchor photos/1978_本人.jpg --dry-run
+python scripts/faceswap.py <项目目录>/project.json --anchor 1978.jpg --scene s03 --write
+```
+
+原图留 `<id>_raw.png`，结果 `<id>_swap.png`。**一张锚点只锁一个年龄段**（按 `characters[].eras` 分别准备），别拿 20 岁的照片换 60 岁的脸。换完必看耳廓、下颌线、发际线、眼神光四处。伦理红线：逝者不做复活式换脸。
 
 ### 11. 分段出动态（需要 images 已过）
 
@@ -315,7 +331,9 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 | `scripts/brief.py` | 创作简报：匹配配方、十一件事清单、锁定 style/narrative、自动过 brief 闸门 |
 | `scripts/prompt_build.py` | 按 characters/era_props/scenes 批量生成自然语言提示词，保证锚点逐字一致 |
 | `scripts/estimate.py` | 生成前的成本估算与报价参考 |
-| `scripts/lipsync.py` | 对白音轨抽取 + 外部对口型工具适配层 |
+| `scripts/lipsync.py` | 对白音轨抽取 + 本机命令 / 四种云后端 |
+| `scripts/cloud.py` | 云适配层：ssh 租机、云 ComfyUI、通用 REST、Replicate（`--dry-run` 先看请求） |
+| `scripts/faceswap.py` | 锁脸：用锚点照片把生成图的脸换回来（跨年龄一致性 L3） |
 | `scripts/checkpoint.py` | 四道确认闸门（brief/story/images/clips），未过不许往下走 |
 | `scripts/make_clips.py` | 动态镜按秒切段、逐段生成与验收、坏的只重出那一段 |
 | `scripts/render.py` | 合成出片；`--only` 逐镜渲、`--assemble` 只拼不重渲、`--segment-seconds` 长片分段 |

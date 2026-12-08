@@ -49,9 +49,10 @@
 | 一个 10 秒镜头崩了，整条作废 | `make_clips.py`：按 5-10 秒切段，逐段验收，坏的只重出那一段 | `python skill/scripts/make_clips.py ./项目/project.json --plan 5` |
 | 渲完才发现某镜不对 | `render.py --only` 逐镜渲、`--assemble` 只拼不重渲 | `python skill/scripts/render.py ./项目/project.json --only s03` |
 | 3 分钟以上一次渲染会超时 | `render.py --segment-seconds`：分段渲染，BGM 用 `atrim` 偏移保持连续 | `--segment-seconds 150` |
-| 跨年龄人物会漂 | `characters` + `eras` 结构化锚点，`prompt_build.py` 保证逐字一致；L1/L2/L3 三级方案 | `python skill/scripts/prompt_build.py ./项目/project.json` |
+| 跨年龄人物会漂 | 三层：锚点逐字一致（L1）→ 生成带参考图（L2）→ 生成后按锚点换脸（L3） | `python skill/scripts/faceswap.py ./项目/project.json --anchor 1978.jpg --write` |
 | 动态镜头按秒计费，报价靠拍脑袋 | `estimate.py`：条数、秒数、字数、成本、报价参考一次算完 | `python skill/scripts/estimate.py ./项目/project.json` |
-| 对白只有"人在动"，嘴型对不上 | `lipsync.py`：抽对白音轨 + 外部工具适配层，没有本地模型也能走手动路线 | `python skill/scripts/lipsync.py ./项目/project.json --dry-run` |
+| 对白只有"人在动"，嘴型对不上 | `lipsync.py` + `cloud.py`：音轨自动拼好，后端四选一——租机（ssh）、云 ComfyUI、任意 REST、Replicate | `python skill/scripts/lipsync.py ./项目/project.json --provider ssh --write` |
+| 本机没显卡、装不了 Wav2Lip | `cloud.py` 四后端一份配置，`provider` 改一行切换；`--dry-run` 先看请求再花钱 | `python skill/scripts/cloud.py plan ./项目/cloud.json --kind lipsync --video a.mp4 --audio b.wav` |
 | 商用 BGM 授权靠自觉 | `audio.bgm_license` 字段 + `qc.py --deliver` 硬校验 | `python skill/scripts/qc.py ./项目/project.json --deliver` |
 | 交付是个死文件，客户改一个字就要重渲 | `export_jianying.py`：导出视频/音频/字幕三轨的剪映草稿，客户自己拖 | `python skill/scripts/export_jianying.py ./项目/project.json` |
 
@@ -215,14 +216,17 @@ life-story-video/
 │   ├── data/
 │   │   ├── style-presets.json         # 40 套风格配方 + 10 组配色
 │   │   ├── modifiers.json             # 8 个地域 + 7 种性格修饰层
-│   │   └── pricing.example.json       # 单价模板，复制成 pricing.json 后改真实价格
+│   │   ├── pricing.example.json       # 单价模板，复制成 pricing.json 后改真实价格
+│   │   └── cloud.example.json         # 云后端模板，复制成项目/cloud.json 改 provider
 │   └── scripts/
 │       ├── init_project.py            # 建项目骨架（--demo 可零依赖自测）
 │       ├── photo_prep.py              # 照片体检、联系表、安全区批处理
 │       ├── brief.py                   # 创作简报：匹配配方、锁定 style/narrative
 │       ├── prompt_build.py            # 批量生成提示词，锚点逐字一致
 │       ├── estimate.py                # 成本估算与报价参考
-│       ├── lipsync.py                 # 对口型：对白音轨 + 外部工具适配
+│       ├── lipsync.py                 # 对口型：对白音轨 + 本机命令 / 云后端
+│       ├── cloud.py                   # 云适配层：ssh / comfyui / http / replicate
+│       ├── faceswap.py                # 锁脸：锚点照片换回生成图的脸
 │       ├── checkpoint.py              # 四道确认闸门（brief/story/images/clips）
 │       ├── make_clips.py              # 动态镜按秒切段、逐段验收、只重出坏段
 │       ├── render.py                  # 渲染主程序（运镜/动态/对白/字幕/混音/分段）
@@ -259,6 +263,7 @@ life-story-video/
 | [11 确认闸门与分段出片](docs/11-确认闸门与分段出片.md) | 四道闸门、按 5-10 秒切片段、坏段只重出、逐镜渲染再拼 |
 | [12 素材驱动与风格分层](docs/12-素材驱动与风格分层.md) | 一部片一个味道：十一件事、地域与性格两层、style 如何驱动输出 |
 | [13 退休纪念片专项](docs/13-退休纪念片专项.md) | 六种场合的时长/画幅/结尾、老照片五种情况、子女代做怎么问、现场放映、伦理红线 |
+| [14 云服务接入](docs/14-云服务接入.md) | 租机/云 ComfyUI/REST/Replicate 四条路、价钱、锁脸三层、排错表、合规红线 |
 
 ---
 
@@ -323,10 +328,10 @@ life-story-video/
 
 诚实写在前面，避免你踩坑：
 
-1. **人物一致性**：锚点逐字一致已由 `prompt_build.py` 保证；参考图与标准像 + 局部重绘是流程方案，效果取决于你用的模型与照片质量。跨年龄换脸型仍会漂，没有任何方案能做到精确外推（见 [docs/09](docs/09-人物一致性.md)）。
-2. **对口型**：`lipsync.py` 只做音轨与调用，不自带模型。效果取决于你接的 Wav2Lip / LatentSync / 在线工具，且会牺牲一点嘴部画质。
+1. **人物一致性**：锚点逐字一致由 `prompt_build.py` 保证；生成带参考图、生成后换脸各补一层。换脸能锁五官，锁不住这个年龄该有的骨相——一张锚点只对得上一个年龄段（见 [docs/09](docs/09-人物一致性.md)）。
+2. **对口型**：不自带模型，但接得上——租机、云 ComfyUI、REST 平台、Replicate 任选，`--dry-run` 先看请求再花钱。效果取决于接的模型与素材：侧脸超过 45°、脸在画面里太小都救不回来，嘴部画质有轻微损失。
 3. **成本**：`estimate.py` 能算清结构，但 `pricing.json` 的默认单价是占位示例，**必须换成你账号的真实价格**，否则数字没有意义。
-4. **长片**：`--segment-seconds` 已实现分段与拼接，但 4 分钟以上的整片还没有在真实项目上跑满；建议先用 `--draft` 全程验证一遍（见 [docs/08](docs/08-成本与长片.md)）。
+4. **长片**：`--segment-seconds` 已在 3 分 20 秒 / 26 镜的合成项目上跑通（分段 2 段，30 秒出片）；5 分钟以上、动态镜头多的真实项目还没跑满，建议 `--draft` 先验一遍（见 [docs/08](docs/08-成本与长片.md)）。
 5. **BGM 授权**：`qc.py --deliver` 能拦"没登记"，拦不住"登记了但其实是盗用"——凭证要人核。仓库不含任何商用音乐。
 6. **动态镜头按秒计费**：一条 5 秒镜头成本不低，所以只给情绪高点。
 7. **肖像与隐私**：使用他人照片前必须取得授权；已故亲人只做照片 + 画外音，不做拟真复活。
@@ -343,9 +348,11 @@ life-story-video/
 - [x] 剪映草稿导出
 - [x] 老照片体检、联系表与安全区批处理
 - [x] 40 套风格配方 + 地域/性格修饰层
-- [ ] 整片实测报告（3 分钟、5 分钟各一条）
-- [ ] 老照片去污修复与上色（依赖图像编辑能力，非脚本）
+- [x] 3 分钟级整片实测（分段渲染 200 秒 / 26 镜）
+- [ ] 5 分钟以上真实项目实测报告
+- [x] 老照片修复/上色的分档判断与提示词（`skill/references/photo-restore.md`）
 - [ ] 16:9 大屏版默认布局
+- [x] 云服务接入（租机 / ComfyUI / REST / Replicate）与锁脸
 - [ ] 提示词案例库（按年代 / 地区 / 职业分类）
 - [ ] 英文版文档
 

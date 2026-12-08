@@ -46,10 +46,11 @@ python scripts/render.py ./_demo/project.json --draft --force    # 自测跳过�
 
 ## 工作流
 
-**五个阶段，三道闸门。** 闸门不是可选项：越往后越贵，必须在便宜的时候卡住。
+**五个阶段，四道闸门（brief / story / images / clips）。** 闸门不是可选项：越往后越贵，必须在便宜的时候卡住。
 
 | 闸门 | 卡住什么 | 通过后 |
 |---|---|---|
+| `brief` | 创作简报：素材盘点 + 七件事（基调/结构/视角/色彩/音乐/节奏/母题） | 才允许出提示词 |
 | `story` | 故事线 + 分镜脚本（文字） | 才允许批量出图 |
 | `images` | 全部分镜图（一次看全的拼图） | 才允许出动态片段、渲染 |
 | `clips` | 分镜片段（逐条看） | 才允许拼成片 |
@@ -73,7 +74,26 @@ python scripts/checkpoint.py <项目目录>/project.json --reset images
 
 缺失项列成清单一次性问用户，不要逐条追问。照片全部放到 `photos/`，按 `年份_事件.jpg` 命名。
 
-### 2. 编剧：节点卡 + 时长预算
+### 2. 创作简报：先谈清楚"这条片是什么味道"（闸门 brief）
+
+**这一步不能跳。** 素材不同，色彩、运镜、配乐、旁白口吻都必须不同；否则所有人的一生都长一个样。
+
+```bash
+python scripts/brief.py <项目目录>/project.json --init     # 读素材，生成 brief.md（3 个候选配方 + 推荐）
+```
+
+`brief.md` 里有素材盘点、七件必须谈清楚的事（基调/结构/视角/色彩/音乐/节奏/母题，各给候选）、以及一个 yaml 结论块。**把七件事逐条和客户谈**，改 yaml，再：
+
+```bash
+python scripts/brief.py <项目目录>/project.json --lock     # 写进 project.json 的 style / narrative
+python scripts/checkpoint.py <项目目录>/project.json --pass brief --note "客户选了农家母亲那套"
+```
+
+七项缺一项 `--lock` 会拒绝——留空等于把选择权交回默认模板。配方库见 `references/style-recipes.md`，方法论与出处也在那里。
+
+`style` 落定后会自动影响：每条图像提示词的风格句、卡片底色与字幕颜色、默认运镜幅度、BGM 分段（`audio.bgm_cues`）。
+
+### 3. 编剧：节点卡 + 时长预算
 
 读 `references/story-craft.md`。把档案压缩成 6-9 张**节点卡**，每张卡四件事：年龄锚点 + 一个具体场景 + 一个动作细节 + 一句原话或旁白。
 
@@ -83,7 +103,7 @@ python scripts/checkpoint.py <项目目录>/project.json --reset images
 
 产出 `script.md`（节点卡表 + 逐镜旁白 + 结尾献词），**停在这里等确认**。客户改一个字都是在这一步最便宜。
 
-### 3. 分镜：可拍摄的表
+### 4. 分镜：可拍摄的表
 
 读 `references/storyboard-and-prompts.md` 与 `references/motion-and-dialogue.md`。输出分镜表：镜号 / 时长 / 景别 / 运镜 / 画面描述 / 来源（photo|gen|video）/ 旁白 / 对白 / 字幕 / 音乐情绪。
 
@@ -97,7 +117,7 @@ python scripts/checkpoint.py <项目目录>/project.json --reset images
 python scripts/checkpoint.py <项目目录>/project.json --pass story --note "<客户确认的要点>"
 ```
 
-### 4. 出画面（需要 story 已过）
+### 5. 出画面（需要 story 已过）
 
 先把提示词批量生成出来，不要一镜一镜手写：
 
@@ -121,7 +141,7 @@ python scripts/prompt_build.py <项目目录>/project.json
 python scripts/checkpoint.py <项目目录>/project.json --pass images
 ```
 
-### 5. 算成本（动手烧钱之前）
+### 6. 算成本（动手烧钱之前）
 
 ```bash
 python scripts/estimate.py <项目目录>/project.json
@@ -130,14 +150,14 @@ python scripts/estimate.py <项目目录>/project.json --retry 2.0 --json
 
 输出动态镜头条数与秒数、静帧张数、配音字数、估算成本与"成本×2/×3"的报价参考。把结果读给用户听，确认后再生成。`pricing.json` 的默认单价是占位示例，提醒用户换成自己账号的真实价格。
 
-### 6. 出声音
+### 7. 出声音
 
 - **旁白**：逐镜单独生成，每镜一个 wav，命名 `audio/s01.wav`，脚本按镜对齐。提示词要求"温暖克制、接近纪录片旁白、不要播音腔、句尾下沉"，并在末尾加 0.3 秒留白。
 - **对白**：每个角色一套音色，全片不许换。一句不超过 12 字，说人话，允许"嗯""知道了"这种半句。对白文件命名 `audio/s03_shifu.wav`，在 `project.json` 的 `dialogue` 里写清 `speaker` 与 `text`，字幕会自动带"师傅："前缀。
 - **BGM**：优先用项目 `bgm/` 里已授权的曲子；没有就用音频生成，只要器乐，不要人声。全片一个情绪基调，最多两个段落变化。**同时填 `audio.bgm_license`**（type/source/license/expires），交付模式会校验。
 - 旁白文字与字幕必须逐字一致，改一个字就重新生成。
 
-### 7. 对口型（可选，只在有对白的动态镜头上）
+### 8. 对口型（可选，只在有对白的动态镜头上）
 
 ```bash
 python scripts/lipsync.py <项目目录>/project.json --dry-run
@@ -146,7 +166,7 @@ python scripts/lipsync.py <项目目录>/project.json --scene s03 --cmd "<你的
 
 没有本地模型也能用：`--dry-run` 会准备好 `build/lip_s03.wav` 并打印手动路线（剪映/可灵等），导出到 `clips/s03_lip.mp4` 后 `--write` 写回即可。`render.py` 会自动优先用对口型视频。
 
-### 8. 分段出片（需要 images 已过）
+### 9. 分段出片（需要 images 已过）
 
 不要一条 10 秒的镜头一次生成——第 8 秒崩了整条作废。切成 4-10 秒一段：
 
@@ -166,7 +186,7 @@ python scripts/make_clips.py <项目目录>/project.json --merge       # 合成�
 python scripts/checkpoint.py <项目目录>/project.json --pass clips
 ```
 
-### 9. 合成（需要 clips 已过）
+### 10. 合成（需要 clips 已过）
 
 逐镜渲、逐镜看、最后拼：
 
@@ -182,7 +202,7 @@ python scripts/render.py <项目目录>/project.json --assemble        # 拼成�
 
 依赖：ffmpeg（脚本会自动查找 `imageio-ffmpeg` 自带的二进制）、中文字体（默认微软雅黑）。缺 ffmpeg 时先 `pip install imageio-ffmpeg`。
 
-### 10. 质检
+### 11. 质检
 
 ```bash
 python scripts/qc.py <项目目录>/project.json            # 过程自查
@@ -191,7 +211,7 @@ python scripts/qc.py <项目目录>/project.json --deliver  # 交付前，必须
 
 按 `references/qc-checklist.md` 逐条过：总时长、旁白溢出、黑帧、静音段、字幕错字、音量峰值、人脸失真。`--deliver` 额外硬校验 BGM 授权、对口型缺失、全静帧、目标时长偏差。**必须自己完整看一遍成片再交付**，脚本只能查机器能查的部分。
 
-### 11. 交付
+### 12. 交付
 
 交付：成片 mp4、字幕 srt、分镜表、节点卡脚本、素材包目录。成片用 `present_files` 交付，不要用图片卡片。
 
@@ -214,7 +234,9 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 - 默认 9:16 竖版；仪式现场播放的大屏版本再出 16:9。
 - 单镜 6-12 秒为宜，超过 14 秒必须有运镜或画面变化，否则观众会划走。
 - **交付前必须跑 `qc.py --deliver` 并全绿**：授权、对口型、全静帧、目标时长四类硬校验。
-- **三道闸门必须全过再出交付版**（story / images / clips），`--force` 只给看粗效果用。
+- **四道闸门必须全过再出交付版**（brief / story / images / clips），`--force` 只给看粗效果用。
+- **一部片只能有一个基调**：基调、主色、主要乐器、运镜幅度、母题必须来自这次素材，不许对所有人套同一套默认值。
+- **不许编造不存在的场景**：素材没有的场面，用空镜、物件特写、文字卡代替，不用 AI 硬编。
 - **动态镜必须切段生成**（默认 5 秒一段），某段不合格只重出该段，不许整条重来、更不许全片重来。
 - **3 分钟以上必须分段渲染**（`--segment-seconds 120~150`），不要指望一次跑完 40 镜。
 
@@ -225,6 +247,7 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 - `references/storyboard-and-prompts.md`：分镜表格式、图像/视频/配音提示词模板
 - `references/motion-and-dialogue.md`：动态镜头提示词公式、boomerang 循环、对白写法、音色表
 - `references/music-and-mix.md`：BGM 情绪选曲表、混音参数、授权登记
+- `references/style-recipes.md`：九套风格配方、叙事结构选型、母题与音乐定法、方法论出处（Story Spine / Ken Burns 等）
 - `references/qc-checklist.md`：交付前检查清单（含交付模式硬校验）
 
 ## 脚本
@@ -235,7 +258,8 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 | `scripts/prompt_build.py` | 按 characters/era_props/scenes 批量生成提示词，保证锚点逐字一致 |
 | `scripts/estimate.py` | 生成前的成本估算与报价参考 |
 | `scripts/lipsync.py` | 对白音轨抽取 + 外部对口型工具适配层 |
-| `scripts/checkpoint.py` | 三道确认闸门（story/images/clips），未过不许往下走 |
+| `scripts/brief.py` | 创作简报：读素材匹配风格配方、生成七件事清单、锁定 style/narrative |
+| `scripts/checkpoint.py` | 四道确认闸门（brief/story/images/clips），未过不许往下走 |
 | `scripts/make_clips.py` | 动态镜按秒切段、逐段生成与验收、坏的只重出那一段 |
 | `scripts/render.py` | 合成出片；`--only` 逐镜渲、`--assemble` 只拼不重渲、`--segment-seconds` 长片分段 |
 | `scripts/qc.py` | 质检；`--deliver` 为交付级硬校验 |

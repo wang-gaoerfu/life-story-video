@@ -4,6 +4,31 @@
 
 ---
 
+## v1.3.0 — 2026-12-08
+
+### 新增：创作简报与风格分层（`scripts/brief.py` + `skill/data/style-presets.json`）
+
+- `brief.py --init`：读 `project.json` + `archive.md`，用九套配方的 tags 做关键词匹配，生成 `brief.md`（素材盘点、七件必谈的事、3 个候选配方与理由、yaml 结论块）
+- `brief.py --lock`：七项（基调/结构/视角/色彩/音乐/节奏/母题）缺一即拒绝，写入 `style` / `narrative` / `audio.bgm_style`
+- `brief.py --check`：简报、锁定状态、闸门三项一起校验
+- 新增**第一道闸门 `brief`**（在 story 之前）：未锁定则 `prompt_build.py` 直接返回 2，避免批量出"默认暖褐"图
+- 九套配方：铁路/教师/军旅/农家母亲/九十年代个体户/医护/手艺人/进城务工/科研技术，各带情绪、配色、镜头、音乐、母题、旁白节奏
+
+### 新增：style 真正驱动产出
+
+- `prompt_build.py` 的风格句改由 `style.film_look + lens + mood` 拼成，`scenes[].style` 可单镜覆盖
+- `render.py` 读 `style.palette`：卡片底色、标题色、副标题色、字幕色、遮罩强度；读 `style.motion.amp` 作默认运镜幅度
+- `audio.bgm_cues`：按镜换 BGM，循环铺满各自时间跨度后拼成全长音轨，复用原有 `atrim` 混音与分段渲染逻辑
+
+### 文档
+
+- `references/style-recipes.md`：方法论出处（Kenn Adams 故事脊椎 / Pixar in a Box、Ken Burns 手法与其"运动要有目的、不要每张都动"的业界共识、三幕结构、个人散文式纪录片）、结构选型表、母题与音乐定法、反例、如何加配方
+- `docs/12-素材驱动与风格分层.md`：为什么先谈风格、brief 三步用法、style 四处落地、差异化自检表、与闸门关系、常见问题
+- `SKILL.md` 工作流 11 步 → 12 步（第 2 步插入创作简报），闸门表、脚本表、参考文件、硬性要求同步
+- `input-schema.md` 补 style / narrative / brief / bgm_cues / gates(brief)
+
+---
+
 ## v1.2.0 — 2026-12-08
 
 ### 新增：三道确认闸门（`scripts/checkpoint.py`）

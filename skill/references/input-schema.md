@@ -174,13 +174,39 @@
 - 分段渲染不在 json 里配，走命令行：`render.py project.json --segment-seconds 150`。
 - 逐镜渲染：`render.py project.json --only s03,s05` → `renders/<id>.mp4`；拼片：`--assemble`（不重渲）。
 
+### 风格层（由 `brief.py --lock` 写入）
+
+```json
+"style": {
+  "preset": "farm-mother",
+  "palette_name": "sunset_orange",
+  "palette": {"bg": "0x180F08", "title": "0xFFE8CE", "sub": "0xF3C99A",
+              "subtitle": "0xFFF7EC", "scrim": 0.5},
+  "film_look": "自然光，土黄与靛蓝，轻微柔焦，颗粒感",
+  "lens": "35mm，手边特写多（手、锅、针线）",
+  "mood": "暖、粗粝、有烟火气",
+  "motion": {"amp": 0.12, "prefer": ["zoom_in", "pan_left", "tilt_down"]},
+  "motif": ["灶台", "针线筐", "晒谷场"],
+  "avoid": "不要煽情配乐，不要慢动作哭戏"
+},
+"narrative": {"structure": "story_spine", "tone": "一句话基调", "pov": "谁在说", "pace": "单镜秒数"},
+"brief": {"file": "brief.md", "locked_at": "2026-12-08 21:30"}
+```
+
+- `style` 是**对象**（旧版允许字符串，作为单条风格句兼容）；`prompt_build.py` 读 `film_look + lens + mood`
+- `style.palette` 驱动卡片底色、标题色、字幕色、遮罩强度；`style.motion.amp` 是默认运镜幅度（0.04-0.16）
+- `scenes[].style` 可覆盖全片风格句（单场戏要特殊处理时用）；`scenes[].amp` 可覆盖运镜幅度
+- `audio.bgm_cues`：`[{"from": "s01", "file": "bgm/main.wav", "volume": 0.2}, …]`，按镜换曲；`render.py` 会循环铺满各段并拼成全长音轨
+- `audio.bgm_style`：客户确认的音乐描述（乐器/速度/感觉），选曲依据，不参与渲染
+
 ### 确认闸门（gates）
 
 `gates` 由 `checkpoint.py` 写，也可手写。缺省视为 `pending`：
 
 ```json
 "gates": {
-  "story":  {"status": "passed", "at": "2026-12-08 21:10", "note": "客户确认的要点"},
+  "brief":  {"status": "passed", "at": "2026-12-08 21:30", "note": "客户选了农家母亲那套"},
+  "story":  {"status": "passed", "at": "2026-12-08 21:40", "note": "客户确认的要点"},
   "images": {"status": "pending"},
   "clips":  {"status": "pending"}
 }

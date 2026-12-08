@@ -154,6 +154,60 @@ def fit_wav(src, path, dur, vol=1.0):
     return path
 
 
+def build_bgm_track(root, plan, cues, build):
+    """按 audio.bgm_cues 铺一条完整 BGM 轨（每段循环铺满自己的时间跨度）。
+
+    cues 形如 [{"from": "s01", "file": "bgm/a.wav", "volume": 0.2}, {"from": "s07", ...}]
+    返回生成的全长 wav；没有可用 cue 时返回 None，调用方回退到单曲逻辑。
+    """
+    starts, t = {}, 0.0
+    for p in plan:
+        starts[p["id"]] = t
+        t += p["dur"]
+    total = t
+
+    items = []
+    for c in cues:
+        rel = c.get("file") or ""
+        f = root / rel
+        if not f.exists():
+            WARN.append("BGM 分段文件缺失：%s" % rel)
+            continue
+        if c.get("from") not in starts:
+            WARN.append("BGM 分段的起始镜不存在：%s" % c.get("from"))
+            continue
+        items.append((starts[c["from"]], f, float(c.get("volume", 1.0))))
+    if not items:
+        return None
+    items.sort()
+
+    entries = []
+    if items[0][0] > 0.01:
+        lead = build / "bgm_lead.wav"
+        silence_wav(lead, items[0][0])
+        entries.append(lead)
+    for i, (st, f, vol) in enumerate(items):
+        end = items[i + 1][0] if i + 1 < len(items) else total
+        dur = end - st
+        if dur <= 0.01:
+            continue
+        out = build / ("bgm_cue_%02d.wav" % i)
+        run([FF, "-y", "-stream_loop", "-1", "-i", str(f), "-t", "%.3f" % dur,
+             "-af", "volume=%.3f,aresample=48000" % vol, "-ac", "2",
+             "-c:a", "pcm_s16le", str(out)], "bgm cue %s" % f.name)
+        entries.append(out)
+
+    lst = build / "bgm_list.txt"
+    with open(lst, "w", encoding="utf-8") as fh:
+        for e in entries:
+            fh.write("file '%s'\n" % str(e).replace("\\", "/"))
+    full = build / "bgm_full.wav"
+    run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(lst),
+         "-c:a", "pcm_s16le", str(full)], "bgm concat")
+    log("  BGM 分段：%d 段，全长 %.2f 秒" % (len(items), total))
+    return full
+
+
 def media_size(path):
     p = subprocess.run([FF, "-i", str(path)], capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
@@ -345,6 +399,16 @@ def main():
     fade_out = float(aud.get("fade_out", 2.2))
     narr_delay = float(aud.get("narration_delay", 0.3))
 
+    # 风格层：由 brief.py --lock 写入，决定卡片底色、标题与字幕颜色、遮罩强度、默认运镜幅度
+    style = pj.get("style") if isinstance(pj.get("style"), dict) else {}
+    pal = style.get("palette") or {}
+    C_BG = str(pal.get("bg") or "0x14100C")
+    C_TITLE = str(pal.get("title") or "0xF2E6D2")
+    C_CARDS = str(pal.get("sub") or "0xE3D3B4")
+    C_SUB = str(pal.get("subtitle") or "white")
+    SCRIM_A = float(pal.get("scrim", 0.55))
+    MOTION_AMP = float((style.get("motion") or {}).get("amp", 0.12))
+
     scenes = pj.get("scenes", [])
     if not scenes:
         sys.exit("project.json 里没有 scenes")
@@ -370,6 +434,13 @@ def main():
             sys.exit("找不到这些镜：%s（现有：%s）" % (",".join(unknown), ",".join(known)))
         plan = [p for p in plan if p["id"] in only_ids]
         log("只渲染：%s，共 %.2f 秒" % (",".join(only_ids), sum(p["dur"] for p in plan)))
+
+    # 分段 BGM：由 audio.bgm_cues 铺一条全长轨，后续混音逻辑（atrim 偏移）完全复用
+    cues = aud.get("bgm_cues") or []
+    if cues and not only_ids:
+        track = build_bgm_track(root, plan, cues, build)
+        if track:
+            bgm = track
 
     # ---------- 1.5 只拼片（不重渲） ----------
     if args.assemble:
@@ -419,17 +490,17 @@ def main():
                 inputs = ["-loop", "1", "-framerate", str(FPS), "-t", "%.2f" % dur,
                           "-i", str(root / bg_src)]
             else:
-                chain = "color=c=0x14100C:s=%dx%d:r=%d:d=%.2f" % (W, H, FPS, dur)
+                chain = "color=c=%s:s=%dx%d:r=%d:d=%.2f" % (C_BG, W, H, FPS, dur)
                 inputs = []
             fc = chain + ","
             if typ == "title":
-                fc += text_clip(sid + "_t", title, int(84 * W / 1080), "0xF2E6D2", 0, "(h-text_h)/2-90") + ","
+                fc += text_clip(sid + "_t", title, int(84 * W / 1080), C_TITLE, 0, "(h-text_h)/2-90") + ","
                 if subc:
-                    fc += text_clip(sid + "_s", subc, int(34 * W / 1080), "0xE3D3B4", 0, "(h)/2+50") + ","
+                    fc += text_clip(sid + "_s", subc, int(34 * W / 1080), C_CARDS, 0, "(h)/2+50") + ","
             else:
-                fc += text_clip(sid + "_t", title, int(70 * W / 1080), "0xF6EBD8", 2, "(h-text_h)/2-40") + ","
+                fc += text_clip(sid + "_t", title, int(70 * W / 1080), C_TITLE, 2, "(h-text_h)/2-40") + ","
                 if subc:
-                    fc += text_clip(sid + "_s", subc, int(32 * W / 1080), "0xEEDFC2", 0, "(h)/2+80") + ","
+                    fc += text_clip(sid + "_s", subc, int(32 * W / 1080), C_CARDS, 0, "(h)/2+80") + ","
             fc += vfade
             run([FF, "-y"] + inputs + ["-filter_complex", fc, "-t", "%.2f" % dur,
                                        "-r", str(FPS), "-c:v", "libx264", "-preset",
@@ -454,7 +525,8 @@ def main():
                 WARN.append("%s 对口型视频缺失，回退到原片：%s" % (sid, lip.get("src")))
 
         scrim_h = int(H * 0.32)
-        scrim = make_scrim(build / ("scrim_%dx%d.png" % (W, scrim_h)), W, scrim_h) if subs else None
+        scrim = make_scrim(build / ("scrim_%dx%d.png" % (W, scrim_h)), W, scrim_h,
+                           bottom_alpha=SCRIM_A) if subs else None
 
         if typ == "clip" and src:
             use = src
@@ -469,14 +541,14 @@ def main():
             big_w, big_h = int(W * 1.6) // 2 * 2, int(H * 1.6) // 2 * 2
             base = ("[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1"
                     % (big_w, big_h, big_w, big_h))
-            z, x, y = motion_expr(sc.get("motion", "zoom_in"), frames, float(sc.get("amp", 0.12)))
+            z, x, y = motion_expr(sc.get("motion", "zoom_in"), frames, float(sc.get("amp", MOTION_AMP)))
             if z:
                 base += ",zoompan=z='%s':x='%s':y='%s':d=1:s=%dx%d:fps=%d[bg]" % (z, x, y, W, H, FPS)
             else:
                 base += ",scale=%d:%d[bg]" % (W, H)
         else:
             inputs = []
-            base = "color=c=0x1B1712:s=%dx%d:r=%d:d=%.2f[bg]" % (W, H, FPS, dur)
+            base = "color=c=%s:s=%dx%d:r=%d:d=%.2f[bg]" % (C_BG, W, H, FPS, dur)
 
         if scrim:
             inputs += ["-i", str(scrim)]
@@ -485,7 +557,7 @@ def main():
             fc = base
 
         for k, (t0, t1, txt) in enumerate(subs):
-            fc += "," + text_clip("%s_%d" % (sid, k), txt, sub_size, "white", border,
+            fc += "," + text_clip("%s_%d" % (sid, k), txt, sub_size, C_SUB, border,
                                   enable=(t0, t1))
         fc += "," + vfade
 

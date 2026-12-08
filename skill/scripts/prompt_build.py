@@ -53,6 +53,18 @@ def decade_key(year):
     return "%ds" % ((int(year) // 10) * 10)
 
 
+def style_text(pj, sc):
+    """风格层：brief.py --lock 写进 style 的 film_look / lens / mood 拼成一句。"""
+    if sc.get("style"):
+        return str(sc["style"])
+    st = pj.get("style")
+    if isinstance(st, dict):
+        return "，".join([p for p in [st.get("film_look"), st.get("lens"), st.get("mood")] if p]) or DEFAULT_STYLE
+    if isinstance(st, str) and st:
+        return st
+    return DEFAULT_STYLE
+
+
 def build_image(sc, pj, chars):
     year = sc.get("year")
     ch = chars.get(sc.get("character") or "")
@@ -60,6 +72,11 @@ def build_image(sc, pj, chars):
     parts = []
     if anchor:
         parts.append(anchor)
+    if sc.get("desc"):
+        parts.append(str(sc["desc"]))
+    elif sc.get("note"):
+        # 没有画面描述时，用分镜备注兜底（例："12岁 丧母"），比只剩风格句有用
+        parts.append(str(sc["note"]))
     if sc.get("action"):
         parts.append(sc["action"])
     env = []
@@ -79,7 +96,7 @@ def build_image(sc, pj, chars):
         parts.append(sc["light"])
     if sc.get("shot"):
         parts.append(sc["shot"])
-    parts.append(sc.get("style") or pj.get("style") or DEFAULT_STYLE)
+    parts.append(style_text(pj, sc))
     parts.append(NEG)
     return "，".join([p for p in parts if p])
 
@@ -113,6 +130,10 @@ def main():
     pj = json.loads(p.read_text(encoding="utf-8-sig"))
     root = p.parent
     if not args.force:
+        if not isinstance(pj.get("style"), dict):
+            print("提示：创作简报还没锁定（style 为空），风格会退回默认值——所有人出来都一个味道。\n"
+                  "先跑：python brief.py %s --init" % args.project)
+            return 2
         if ((pj.get("gates") or {}).get("story") or {}).get("status") != "passed":
             print("提示：故事线与分镜还没确认（闸门 story 未通过），提示词可能白出。\n"
                   "确认后：python checkpoint.py %s --pass story" % args.project)

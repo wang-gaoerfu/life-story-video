@@ -54,7 +54,7 @@
 
 ---
 
-## v1.1 / v1.2 补齐的八块
+## v1.1 / v1.2 / v1.3 补齐的十块
 
 | 缺口 | 现在有什么 | 怎么用 |
 |---|---|---|
@@ -64,7 +64,8 @@
 | 跨年龄人物会漂 | `characters` + `eras` 结构化锚点，`prompt_build.py` 保证逐字一致；L1/L2/L3 三级方案 | `python skill/scripts/prompt_build.py ./项目/project.json` |
 | 商用 BGM 授权靠自觉 | `audio.bgm_license` 字段 + `qc.py --deliver` 硬校验 | `python skill/scripts/qc.py ./项目/project.json --deliver` |
 | 交付是个死文件，客户改一个字就要重渲 | `export_jianying.py`：导出视频/音频/字幕三轨的剪映草稿，客户自己拖 | `python skill/scripts/export_jianying.py ./项目/project.json` |
-| 一把梭到底，客户说"第三段不对"要全片重来 | `checkpoint.py`：故事线 / 分镜图 / 片段三道闸门，不过不许往下走 | `python skill/scripts/checkpoint.py ./项目/project.json` |
+| 一把梭到底，客户说"第三段不对"要全片重来 | `checkpoint.py`：简报 / 故事线 / 分镜图 / 片段四道闸门，不过不许往下走 | `python skill/scripts/checkpoint.py ./项目/project.json` |
+| 所有片子都是暖褐+钢琴+缓推，一眼 AI 味 | `brief.py` + 九套风格配方：基调/结构/色彩/音乐/母题逐项谈定，写进 `style` 驱动提示词与画面 | `python skill/scripts/brief.py ./项目/project.json --init` |
 | 一个 10 秒镜头崩了，整条作废 | `make_clips.py`：按 5-10 秒切段，逐段验收，坏的只重出那一段 | `python skill/scripts/make_clips.py ./项目/project.json --plan 5` |
 | 渲完才发现某镜不对 | `render.py --only` 逐镜渲、`--assemble` 只拼不重渲 | `python skill/scripts/render.py ./项目/project.json --only s03` |
 
@@ -80,7 +81,7 @@
 
 ```bash
 python skill/scripts/init_project.py ./_demo --title "环境自测" --demo
-python skill/scripts/render.py ./_demo/project.json --draft --force   # --force 跳过三道确认闸门（仅自测用）
+python skill/scripts/render.py ./_demo/project.json --draft --force   # --force 跳过四道确认闸门（仅自测用）
 python skill/scripts/qc.py     ./_demo/project.json
 ```
 
@@ -161,19 +162,23 @@ life-story-video/
 │   ├── SKILL.md                  # 触发描述 + 工作流 + 硬性要求
 │   ├── requirements.txt
 │   ├── references/
-│   │   ├── input-schema.md       # 档案卡 / 节点表 / project.json 字段规范
+│   │   ├── input-schema.md       # 档案卡 / 节点表 / project.json 字段规范（含 style / gates）
+│   │   ├── style-recipes.md      # 九套风格配方、结构选型、母题与音乐定法、出处
 │   │   ├── story-craft.md        # 节点卡公式、句式库、时长换算
 │   │   ├── storyboard-and-prompts.md  # 分镜表格式、图像/视频/配音提示词
 │   │   ├── motion-and-dialogue.md     # 动态镜头公式、boomerang、对白、音色表
 │   │   ├── music-and-mix.md      # BGM 选曲与混音参数
 │   │   └── qc-checklist.md       # 交付前检查清单
+│   ├── data/
+│   │   └── style-presets.json    # 九套风格配方 + 七组配色（brief.py 读取）
 │   └── scripts/
 │       ├── init_project.py       # 建项目骨架（--demo 可零依赖自测）
 │       ├── prompt_build.py       # 批量生成提示词，锚点逐字一致
 │       ├── estimate.py           # 成本估算与报价参考
 │       ├── lipsync.py            # 对口型：对白音轨 + 外部工具适配
 │       ├── render.py             # 渲染主程序（运镜/动态/对白/字幕/混音/分段）
-│       ├── checkpoint.py         # 三道确认闸门（story/images/clips）
+│       ├── brief.py              # 创作简报：素材匹配风格配方、锁定 style/narrative
+│       ├── checkpoint.py         # 四道确认闸门（brief/story/images/clips）
 │       ├── make_clips.py         # 动态镜按秒切段、逐段验收、只重出坏段
 │       ├── qc.py                 # 自动质检（--deliver 硬校验）
 │       ├── export_jianying.py    # 导出剪映草稿，给客户继续改
@@ -217,6 +222,7 @@ life-story-video/
 | [09 人物一致性](docs/09-人物一致性.md) | 三级方案（锚点/参考图/标准像）、跨年龄只改四件事、崩了怎么退 |
 | [10 导出剪映草稿](docs/10-导出剪映草稿.md) | 让客户自己在剪映里改：草稿结构、时间线映射、版本适配与 diff |
 | [11 确认闸门与分段出片](docs/11-确认闸门与分段出片.md) | 五阶段三道闸门、按 5-10 秒切片段、坏段只重出、逐镜渲染再拼 |
+| [12 素材驱动与风格分层](docs/12-素材驱动与风格分层.md) | 一部片一个味道：创作简报七件事、style 如何驱动提示词/配色/BGM 分段 |
 
 ---
 

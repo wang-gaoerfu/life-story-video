@@ -12,7 +12,8 @@ examples/
 │   ├── script.md       # ③ 节点卡脚本：旁白文本与字幕断行
 │   └── project.json    # ④ 可执行配置：渲染脚本直接吃这个文件
 └── preview/
-    └── preview-grid.png  # 成片九宫格预览
+    ├── banner.png        # 项目封面（生成图，无真人、无文字）
+    └── preview-grid.png  # 成片镜头拼图
 ```
 
 这四个文件正好对应流程的四步，**从上到下读一遍，就知道一条片子是怎么长出来的**。

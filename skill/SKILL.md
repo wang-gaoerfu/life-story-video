@@ -89,7 +89,13 @@ python scripts/brief.py <项目目录>/project.json --lock     # 写进 project.
 python scripts/checkpoint.py <项目目录>/project.json --pass brief --note "客户选了农家母亲那套"
 ```
 
-七项缺一项 `--lock` 会拒绝——留空等于把选择权交回默认模板。配方库见 `references/style-recipes.md`，方法论与出处也在那里。
+七项缺一项 `--lock` 会拒绝——留空等于把选择权交回默认模板。配方库有 26 套（`brief.py --list` 查看），**但配方是起手式不是模具**：
+
+- 一个人横跨两种身份：`preset: migrant-father+farm-mother`（前者给情绪与色彩，后者给镜头与音乐，母题合并，最多两级）
+- 某几项不合适：直接覆盖 `palette` / `film_look` / `lens` / `mood` / `music` / `motion_amp` / `motion_prefer`
+- 一套都不像：`preset: custom` + 必填 `film_look`
+
+方法论与出处见 `references/style-recipes.md`。
 
 `style` 落定后会自动影响：每条图像提示词的风格句、卡片底色与字幕颜色、默认运镜幅度、BGM 分段（`audio.bgm_cues`）。
 
@@ -247,7 +253,7 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 - `references/storyboard-and-prompts.md`：分镜表格式、图像/视频/配音提示词模板
 - `references/motion-and-dialogue.md`：动态镜头提示词公式、boomerang 循环、对白写法、音色表
 - `references/music-and-mix.md`：BGM 情绪选曲表、混音参数、授权登记
-- `references/style-recipes.md`：九套风格配方、叙事结构选型、母题与音乐定法、方法论出处（Story Spine / Ken Burns 等）
+- `references/style-recipes.md`：26 套风格配方（含混搭/覆盖/custom）、叙事结构选型、母题与音乐定法、方法论出处（Story Spine / Ken Burns 等）
 - `references/qc-checklist.md`：交付前检查清单（含交付模式硬校验）
 
 ## 脚本

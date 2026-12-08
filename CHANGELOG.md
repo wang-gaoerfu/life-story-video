@@ -4,6 +4,30 @@
 
 ---
 
+## v1.4.0 — 2026-12-08
+
+### 配方库扩容：9 套 → 26 套（10 组配色）
+
+新增 17 套，覆盖此前没有的人生：农村父亲外出打工（`migrant-father`）、长途货车（`longhaul-driver`）、渔民（`coast-fisher`）、煤矿（`coal-miner`）、乡村邮递员（`village-postman`）、赤脚医生（`barefoot-doctor`）、裁缝（`tailor-shop`）、照相馆（`photo-studio`）、供销社粮站（`grain-station`）、纺织女工（`textile-worker`）、食堂厨师（`canteen-cook`）、果农茶农（`orchard-tea`）、村干部会计（`village-cadre`）、公交出租司机（`city-driver`）、机修修车（`mechanic-garage`）、退伍回乡（`army-then-farm`）、代课教师（`substitute-teacher`）。
+
+新增 3 组配色：`dust_yellow`、`night_blue`、`warm_ivory`。
+
+### 配方可以是起手式，不再是单选题
+
+- `preset: a+b` 混搭：前者给情绪与色彩、后者给镜头与音乐，母题合并；**最多两级**，超过直接报错
+- 逐项覆盖：`palette` / `film_look` / `lens` / `mood` / `music` / `motion_amp` / `motion_prefer` / `motif` / `avoid`，写了就压过配方默认值
+- `preset: custom`：完全不用配方，但**必须自己写 `film_look`**，否则 `--lock` 拒绝
+- `brief.py --list`：列出全部配方与关键词，方便挑
+- `brief.py --init`：推荐 3 套之外，多给一句混搭建议
+
+### 文档
+
+- `references/style-recipes.md` 重写：四条原则（含"配方是起手式不是模具"）、26 套按五大类分组、混搭/覆盖/自定义三节、母题与音乐定法、反例、加配方模板
+- `docs/12` 补 2.1-2.4：混搭规则、可覆盖键、custom、`--list`
+- `SKILL.md` 第 2 步写明三种写法；README / 使用说明同步
+
+---
+
 ## v1.3.0 — 2026-12-08
 
 ### 新增：创作简报与风格分层（`scripts/brief.py` + `skill/data/style-presets.json`）

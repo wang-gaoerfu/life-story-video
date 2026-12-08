@@ -65,7 +65,7 @@
 | 商用 BGM 授权靠自觉 | `audio.bgm_license` 字段 + `qc.py --deliver` 硬校验 | `python skill/scripts/qc.py ./项目/project.json --deliver` |
 | 交付是个死文件，客户改一个字就要重渲 | `export_jianying.py`：导出视频/音频/字幕三轨的剪映草稿，客户自己拖 | `python skill/scripts/export_jianying.py ./项目/project.json` |
 | 一把梭到底，客户说"第三段不对"要全片重来 | `checkpoint.py`：简报 / 故事线 / 分镜图 / 片段四道闸门，不过不许往下走 | `python skill/scripts/checkpoint.py ./项目/project.json` |
-| 所有片子都是暖褐+钢琴+缓推，一眼 AI 味 | `brief.py` + 九套风格配方：基调/结构/色彩/音乐/母题逐项谈定，写进 `style` 驱动提示词与画面 | `python skill/scripts/brief.py ./项目/project.json --init` |
+| 所有片子都是暖褐+钢琴+缓推，一眼 AI 味 | `brief.py` + 26 套风格配方（可混搭 a+b、可 custom 自定义）：基调/结构/色彩/音乐/母题逐项谈定，写进 `style` 驱动提示词与画面 | `python skill/scripts/brief.py ./项目/project.json --init` |
 | 一个 10 秒镜头崩了，整条作废 | `make_clips.py`：按 5-10 秒切段，逐段验收，坏的只重出那一段 | `python skill/scripts/make_clips.py ./项目/project.json --plan 5` |
 | 渲完才发现某镜不对 | `render.py --only` 逐镜渲、`--assemble` 只拼不重渲 | `python skill/scripts/render.py ./项目/project.json --only s03` |
 
@@ -163,14 +163,14 @@ life-story-video/
 │   ├── requirements.txt
 │   ├── references/
 │   │   ├── input-schema.md       # 档案卡 / 节点表 / project.json 字段规范（含 style / gates）
-│   │   ├── style-recipes.md      # 九套风格配方、结构选型、母题与音乐定法、出处
+│   │   ├── style-recipes.md      # 26 套风格配方（可混搭 a+b、可 custom 自定义）、结构选型、母题与音乐定法、出处
 │   │   ├── story-craft.md        # 节点卡公式、句式库、时长换算
 │   │   ├── storyboard-and-prompts.md  # 分镜表格式、图像/视频/配音提示词
 │   │   ├── motion-and-dialogue.md     # 动态镜头公式、boomerang、对白、音色表
 │   │   ├── music-and-mix.md      # BGM 选曲与混音参数
 │   │   └── qc-checklist.md       # 交付前检查清单
 │   ├── data/
-│   │   └── style-presets.json    # 九套风格配方 + 七组配色（brief.py 读取）
+│   │   └── style-presets.json    # 26 套风格配方（可混搭 a+b、可 custom 自定义）+ 10 组配色（brief.py 读取）
 │   └── scripts/
 │       ├── init_project.py       # 建项目骨架（--demo 可零依赖自测）
 │       ├── prompt_build.py       # 批量生成提示词，锚点逐字一致

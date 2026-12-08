@@ -35,6 +35,8 @@ license: MIT
 
 默认走 C：**真实照片承载事实，AI 重演承载情绪**。涉及已故亲人出镜，一律用照片 + 画外音，不做 AI 复活正脸。
 
+具体到"这一镜用哪家、哪档、花多少钱"，读 `references/backend-playbook.md`，比价用 `scripts/backends.py`。**别把"用什么模型"当成一开始就要定的事**：先把故事定死，再按镜去买画面。
+
 ## 环境准备（换机器先跑这一步）
 
 ```bash
@@ -211,12 +213,45 @@ python scripts/prompt_build.py <项目目录>/project.json
 python scripts/checkpoint.py <项目目录>/project.json --pass images
 ```
 
+### 7.5 选后端：别问哪家最好，问这一镜值多少钱（需要 story 已过）
+
+`data/backends.json` 登记了八类能力（静帧 / 动态 / 照片微动 / 配音 / 音乐 / 对口型 / 修复 / 超分）、20+ 后端、公开刊例价与出处。方法见 `references/backend-playbook.md`。
+
+```bash
+python scripts/backends.py --list                                   # 全表比价
+python scripts/backends.py --cap video --seconds 30 --quality 3      # 30 秒动态，要能交片的档
+python scripts/backends.py --plan <项目目录>/project.json             # 逐镜分配 + 三档总价
+python scripts/backends.py --check                                  # 本机 key / CLI / ffmpeg
+```
+
+三条规矩，每条都是钱：
+
+1. **真实照片优先**：3 分钟片混合路线约 30–80 元，全片 AI 生成 720p 约 285 元、1080p 约 714 元。
+2. **先试拍再正式出**：每镜先用最低质档（0.23–0.50 元/秒）确认方向，对了再换平衡档。
+3. **切段**：5 秒一段，崩了只重那 5 秒；整条重跑等于给废片付钱。
+
+`--plan` 给三档：**最省**（试拍，不能交片）、**平衡**（默认，720p 可交片）、**最好**（1080p/大屏）。三档差价和代价一起打印，直接拿去和客户谈。默认平衡档不是最便宜那个，是性价比拐点那个——平台一改价，拐点就挪，所以每次重新跑，不要记死某个型号。
+
+要一格一格改画面、要让 Agent 直接建画布，导一份 LibTV 画布包：
+
+```bash
+python scripts/export_libtv.py <项目目录>/project.json            # 出 libtv/（节点图 + 镜头清单 + 参考图）
+python scripts/export_libtv.py <项目目录>/project.json --check
+```
+
+画布上按 `nodes.json` 摆节点，用它的 25 宫格看节奏、角色三视图锁人、片段重拍只换一格；出片放回 `clips/`、`images/` 再 `render.py --assemble`。
+
+**没有本机模型不等于做不了**：本机 0 元的路线（真实照片 + 运镜 + 本机 TTS）永远可用，生成只是加分项。
+
 ### 8. 算成本（动手烧钱之前）
 
 ```bash
 python scripts/estimate.py <项目目录>/project.json
 python scripts/estimate.py <项目目录>/project.json --retry 2.0 --json
+python scripts/backends.py --plan <项目目录>/project.json     # 按真实后端比价，给三档
 ```
+
+`estimate.py` 用 `pricing.json` 的单价算"这一版要多少钱"；`backends.py --plan` 用 `backends.json` 算"换哪家能省多少"。两个都跑一遍再报价。
 
 输出动态镜头条数与秒数、静帧张数、配音字数、估算成本与"成本×2/×3"的报价参考。把结果读给用户听，确认后再生成。单价默认是占位示例；把 `data/pricing.example.json` 复制成 `data/pricing.json` 改成真实价格，脚本会自动用它。
 
@@ -327,6 +362,7 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 - **动态镜必须切段生成**（默认 5 秒一段），某段不合格只重出该段，不许整条重来、更不许全片重来。
 - **3 分钟以上必须分段渲染**（`--segment-seconds 120~150`），不要指望一次跑完 40 镜。
 - **照片先体检再处理**：比例不对用 `--fit` 安全区，不要居中硬裁。
+- **报价里的画面成本必须来自 `data/backends.json` 或客户自己的真实账单**，不许凭印象写"大概几毛钱一秒"；平台一改价就重跑 `backends.py --plan`。
 
 ## 参考文件
 
@@ -338,6 +374,7 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 - `references/style-recipes.md`：40 套风格配方（含混搭/覆盖/custom）、地域与性格修饰层、时代烙印表、叙事结构选型、母题与音乐定法、方法论出处
 - `references/qc-checklist.md`：交付前检查清单（含退休场景专项与叙事一致性）
 - `references/photo-restore.md`：老照片修复/上色的分档判断、提示词写法、四条验收标准与禁止修复的边界
+- `references/backend-playbook.md`：后端选型手册——质档定义、三条花钱规矩、决策树、比价与 LibTV 接法
 - `references/occasions.md`：十六种场合的时长/画幅/结构/音乐/结尾/禁忌/套餐对应
 - `references/interview-kit.md`：120 问提问卡、30 句追问、12 种情绪应对、设备检查单、电话预采访
 
@@ -351,6 +388,8 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 | `scripts/brief.py` | 创作简报：匹配配方、十一件事清单、锁定 style/narrative、自动过 brief 闸门 |
 | `scripts/prompt_build.py` | 按 characters/era_props/scenes 批量生成自然语言提示词，保证锚点逐字一致 |
 | `scripts/estimate.py` | 生成前的成本估算与报价参考 |
+| `scripts/backends.py` | 后端比价与逐镜分配：八类能力、20+ 后端、三档总价、本机可用性自检 |
+| `scripts/export_libtv.py` | 导出 LibTV 画布包（节点图 + 镜头清单 + 参考图），画布上逐格改 |
 | `scripts/quote.py` | 报价单生成：套餐 + 增项 + 家族折扣 + 定金拆分（读 `data/packages.json`） |
 | `scripts/lipsync.py` | 对白音轨抽取 + 本机命令 / 四种云后端 |
 | `scripts/cloud.py` | 云适配层：ssh 租机、云 ComfyUI、通用 REST、Replicate（`--dry-run` 先看请求） |

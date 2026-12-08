@@ -219,6 +219,31 @@ persona: 手背有道疤，吃饭很快，从不剩饭   # 这个人独有的细
 
 ---
 
+## 后端不是选的，是算的
+
+生成模型每周都在换，把某一家写死就是把项目写死。这里登记了八类能力、20 多个后端，每次按"质档 × 预算 × 素材能不能出本机"现算一遍：
+
+```bash
+python scripts/backends.py --list                                   # 八类能力全表比价
+python scripts/backends.py --plan <项目>/project.json                 # 逐镜分配 + 三档总价
+python scripts/backends.py --check                                  # 本机 key / CLI / ffmpeg 就绪度
+python scripts/export_libtv.py <项目>/project.json                   # 导出 LibTV 画布包（节点图）
+```
+
+| 720p 动态（元/秒） | 价 | 质档 | 用途 |
+|---|---|---|---|
+| Seedance 2.0 Mini | 0.50 | 草稿 | 试拍，只看运动方向 |
+| 可灵 v3（无声） | 0.60 | 可交片 | **默认档**：最便宜的可交片档 |
+| Seedance 2.0 Fast | 0.80 | 可交片 | 竖屏量产 |
+| Seedance 2.0 | 0.99 | 影院级 | 只给 2–4 个情绪最高点 |
+| 可灵 4.0 | 1.00 | 影院级 | 1080p 立体声、现场大屏 |
+
+同一部 3 分钟片，混合路线（30 秒动态 + 真实照片）约 30–80 元；全片 AI 生成 720p 约 285 元、1080p 约 714 元。**省下的不是画质，是"每条都重来一遍"的返工钱。**
+
+LibTV 这类平台不是替代品，是我们调的后端：`export_libtv.py` 把分镜导成节点图，在它的无限画布上用 25 宫格看节奏、角色三视图锁人、片段重拍只换一格，出片再放回来合成。详见 `docs/22-生成后端全景.md`。
+
+---
+
 ## 效果参考
 
 样片《小辉的一生》——虚构案例，75 秒，9 个镜头：
@@ -258,10 +283,12 @@ life-story-video/
 │   │   ├── photo-restore.md           # 老照片修复/上色：分档判断、提示词、验收、边界
 │   │   ├── occasions.md               # 十六种场合：时长/画幅/结构/音乐/结尾/禁忌
 │   │   ├── interview-kit.md           # 120 问提问卡、30 句追问、12 种情绪应对
+│   │   ├── backend-playbook.md        # 后端选型手册：质档、三条花钱规矩、决策树、LibTV 接法
 │   │   └── qc-checklist.md            # 交付前检查清单
 │   ├── data/
 │   │   ├── style-presets.json         # 40 套风格配方 + 10 组配色
 │   │   ├── modifiers.json             # 8 个地域 + 7 种性格修饰层
+│   │   ├── backends.json              # 八类能力 × 20+ 后端：质档、刊例价、接入方式、出处
 │   │   ├── pricing.example.json       # 单价模板，复制成 pricing.json 后改真实价格
 │   │   ├── cloud.example.json         # 云后端模板，复制成项目/cloud.json 改 provider
 │   │   └── packages.json              # 四档套餐 + 增项 + B 端 + 底线价（报价唯一源）
@@ -271,6 +298,8 @@ life-story-video/
 │       ├── brief.py                   # 创作简报：匹配配方、锁定 style/narrative
 │       ├── prompt_build.py            # 批量生成提示词，锚点逐字一致
 │       ├── estimate.py                # 成本估算与报价参考
+│       ├── backends.py                # 后端比价与逐镜分配（三档总价、本机自检）
+│       ├── export_libtv.py            # 导出 LibTV 画布包：节点图 + 镜头清单 + 参考图
 │       ├── quote.py                   # 报价单生成（套餐/增项/折扣/定金）
 │       ├── lipsync.py                 # 对口型：对白音轨 + 本机命令 / 云后端
 │       ├── cloud.py                   # 云适配层：ssh / comfyui / http / replicate
@@ -287,6 +316,8 @@ life-story-video/
 │   └── preview/banner.png             # 项目封面（自制生成图）
 ├── tests/                             # 开发期回归，不进宿主安装目录
 │   ├── test_preset_match.py           # 配方 / 地域 / 性格匹配，35 条脱敏素材
+│   ├── test_backends.py               # 后端比价、分辨率降档、预算过滤、逐镜分配，30 条离线用例
+│   ├── test_cloud_providers.py        # 四种云后端的请求构造，11 条离线用例
 │   ├── preset_cases.json / modifier_cases.json
 │   └── smoke_long.py                  # 100 秒 13 镜分段渲染冒烟，验 --segment-seconds 与 --assemble
 ```
@@ -319,6 +350,7 @@ life-story-video/
 | [19 合规与伦理](docs/19-合规与伦理.md) | 肖像/个人信息/深度合成/AI 标识四条法规、三条内容红线、逝者 SOP、两页授权书、拒绝清单 |
 | [20 渠道与增长](docs/20-渠道与增长.md) | 三类客户、八条渠道、B 端五步、20 个内容选题、转化漏斗、转介绍 |
 | [21 运营与排期](docs/21-运营与排期.md) | 10 天排期、同时 6 单的错位排法、角色、素材命名、外包边界、客服话术、危机处理 |
+| [22 生成后端全景](docs/22-生成后端全景.md) | 八类能力 × 20+ 后端、真实刊例价与出处、三条花钱原则、决策树、LibTV 画布接法 |
 
 ---
 
@@ -385,12 +417,13 @@ life-story-video/
 
 1. **人物一致性**：锚点逐字一致由 `prompt_build.py` 保证；生成带参考图、生成后换脸各补一层。换脸能锁五官，锁不住这个年龄该有的骨相——一张锚点只对得上一个年龄段（见 [docs/09](docs/09-人物一致性.md)）。
 2. **对口型**：不自带模型，但接得上——租机、云 ComfyUI、REST 平台、Replicate 任选，`--dry-run` 先看请求再花钱。效果取决于接的模型与素材：侧脸超过 45°、脸在画面里太小都救不回来，嘴部画质有轻微损失。
-3. **成本**：`estimate.py` 能算清结构，但 `pricing.json` 的默认单价是占位示例，**必须换成你账号的真实价格**，否则数字没有意义。
+3. **成本**：`estimate.py` 能算清结构，`backends.py --plan` 能按真实后端给三档价；但 `pricing.json` 的默认单价是占位示例、`backends.json` 是公开刊例价，**必须换成你账号的真实账单**，否则数字没有意义。
 4. **长片**：`--segment-seconds` 已在 3 分 20 秒 / 26 镜的合成项目上跑通（分段 2 段，30 秒出片）；5 分钟以上、动态镜头多的真实项目还没跑满，建议 `--draft` 先验一遍（见 [docs/08](docs/08-成本与长片.md)）。
 5. **BGM 授权**：`qc.py --deliver` 能拦"没登记"，拦不住"登记了但其实是盗用"——凭证要人核。仓库不含任何商用音乐。
 6. **动态镜头按秒计费**：一条 5 秒镜头成本不低，所以只给情绪高点。
 7. **肖像与隐私**：使用他人照片前必须取得授权；已故亲人只做照片 + 画外音，不做拟真复活。
 8. **剪映草稿**：只保证结构自洽（id / 引用 / 时间轴 / 时长），没有在所有剪映版本上实测；版本差异用 `--from-draft` 兜底（见 [docs/10](docs/10-导出剪映草稿.md)）。
+9. **LibTV 画布包**：`export_libtv.py` 只生成节点图与提示词，**不替你调接口**；`libtv` 的子命令以 `libtv --help` 实际输出为准，画布与 CLI 随版本变化。会员额度制，单镜成本要按月倒推（见 [docs/22](docs/22-生成后端全景.md)）。
 
 ---
 

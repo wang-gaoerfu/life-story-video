@@ -1,0 +1,499 @@
+{
+  "_note": "生成后端登记表。价格是公开文档里的刊例价，采集时间见各条 source；平台活动、账号等级、批量套餐都会让实际价格低不少，报价前用自己账号的真实账单核一遍。tiers 里为 null 表示该档位不提供或未见公开价。",
+  "currency": "CNY",
+  "quality_scale": {
+    "5": "影院级：长镜头稳、人脸一致最好、可直接投大屏",
+    "4": "商用可用：720p 起能上竖屏成片，特写偶有瑕疵",
+    "3": "短视频可用：动态成立，人脸在大特写会飘",
+    "2": "草稿档：构图与运动方向可信，质感不能交片",
+    "1": "只验证提示词是否被理解，不用于任何成片"
+  },
+  "caps": {
+    "image": [
+      {
+        "id": "seedream-5-pro",
+        "name": "Seedream 5.0 Pro",
+        "vendor": "火山引擎 方舟",
+        "access": "api",
+        "quality": 5,
+        "price": {"unit": "per_image", "value": 0.30, "note": "0.30 元起/张，按分辨率与是否带参考图浮动"},
+        "strengths": ["中文语义最准的一档", "人像皮肤与年代质感好", "支持参考图与局部重绘"],
+        "limits": ["跨年龄人脸一致性只到轮廓", "同一天多次生成会有细微风格漂移"],
+        "source": "https://www.volcengine.com/product/ark/",
+        "adapter": "ark-image"
+      },
+      {
+        "id": "seedream-5-lite",
+        "name": "Seedream 5.0 Lite",
+        "vendor": "火山引擎 方舟",
+        "access": "api",
+        "quality": 4,
+        "price": {"unit": "per_image", "value": 0.22, "note": "0.22 元/张"},
+        "strengths": ["便宜三成，出图快", "适合一次出 20 张挑一张"],
+        "limits": ["细节与手部略弱", "复杂多人场景容易串脸"],
+        "source": "https://www.volcengine.com/product/ark/",
+        "adapter": "ark-image"
+      },
+      {
+        "id": "libtv-image",
+        "name": "LibTV 画布图像节点",
+        "vendor": "LiblibAI",
+        "access": "cli",
+        "quality": 5,
+        "price": {"unit": "subscription", "value": null, "note": "会员制 569–8499 元/年，按会员额度出图，不按张计价"},
+        "strengths": ["50+ 模型随时换", "自带扩图/打光/多角度/重绘/抠图工具", "角色三视图可锁人"],
+        "limits": ["按会员额度，算不出单张成本", "重活要在网页端画布做"],
+        "source": "https://www.liblib.tv/cli",
+        "adapter": "libtv"
+      },
+      {
+        "id": "jimeng-web",
+        "name": "即梦（网页）",
+        "vendor": "字节跳动",
+        "access": "web",
+        "quality": 4,
+        "price": {"unit": "subscription", "value": null, "note": "会员制，按积分/额度"},
+        "strengths": ["中文提示词友好", "图片编辑（去物/扩图/局部重绘）在一个页面里完成"],
+        "limits": ["无稳定 API，批量要手工", "额度按天刷新，长项目会卡住"],
+        "source": "https://jimeng.jianying.com/",
+        "adapter": "manual"
+      },
+      {
+        "id": "comfy-local",
+        "name": "ComfyUI（本机 / 租机）",
+        "vendor": "开源",
+        "access": "local",
+        "quality": 4,
+        "price": {"unit": "per_hour", "value": null, "note": "本机 0 元；租机 2–4 元/时（仙宫云/AutoDL 一类）"},
+        "strengths": ["模型随便换（Flux/SDXL/Wan）", "工作流可存可复用", "照片不出本机"],
+        "limits": ["要显卡，笔记本跑一张 30 秒起", "装环境是门槛"],
+        "source": "https://github.com/comfyanonymous/ComfyUI",
+        "adapter": "comfyui"
+      },
+      {
+        "id": "photo-local",
+        "name": "真实照片直出",
+        "vendor": "本项目",
+        "access": "local",
+        "quality": 5,
+        "price": {"unit": "per_image", "value": 0.0, "note": "0 元，只花处理时间"},
+        "strengths": ["绝对真实，不可替代", "老人认得出来", "不涉及生成合规标识"],
+        "limits": ["糊、偏色、比例不对要先修", "没有的场面补不出来"],
+        "source": "references/photo-restore.md",
+        "adapter": "photo"
+      }
+    ],
+    "video": [
+      {
+        "id": "libtv",
+        "name": "LibTV（画布聚合）",
+        "vendor": "LiblibAI",
+        "access": "cli",
+        "quality": 5,
+        "price": {"unit": "subscription", "value": null, "note": "会员 569–8499 元/年；同模型常比官方便宜（媒体报道曾低至官方三分之一）"},
+        "strengths": [
+          "一个画布里能调 Seedance 2.5 / Kling / Wan 3.0 / HappyHorse 等 50+ 模型",
+          "25 宫格连贯分镜、多机位九宫格、角色三视图，天生适合分镜驱动",
+          "片段重拍只换一格，不重跑整条",
+          "官方 CLI + Plugin + OpenAPI，Agent 可直连"
+        ],
+        "limits": ["会员额度制，单镜成本要自己折算", "重活建议在网页画布做"],
+        "source": "https://www.liblib.tv/cli",
+        "adapter": "libtv"
+      },
+      {
+        "id": "seedance-2",
+        "name": "Seedance 2.0",
+        "vendor": "火山引擎 方舟",
+        "access": "api",
+        "quality": 5,
+        "price": {
+          "unit": "per_second",
+          "basis": "16:9、输出 5 秒、无视频输入估算",
+          "tiers": {"480p": 0.46, "720p": 0.99, "1080p": 2.48, "4k": 5.05}
+        },
+        "strengths": ["运动自然，人物微动最像人", "首尾帧与多关键帧", "中文场景理解好"],
+        "limits": ["1080p 起单价高，整片按秒烧", "超 10 秒要自己切段"],
+        "source": "https://docs.volcengine.com/docs/ark/model-pricing?lang=zh",
+        "adapter": "ark-video"
+      },
+      {
+        "id": "seedance-2-fast",
+        "name": "Seedance 2.0 Fast",
+        "vendor": "火山引擎 方舟",
+        "access": "api",
+        "quality": 3,
+        "price": {
+          "unit": "per_second",
+          "basis": "16:9、输出 5 秒、无视频输入估算",
+          "tiers": {"480p": 0.37, "720p": 0.80, "1080p": null, "4k": null}
+        },
+        "strengths": ["比标准版便宜两成，速度快一倍", "适合先跑一遍看运动方向"],
+        "limits": ["不支持 1080p", "大特写容易糊"],
+        "source": "https://docs.volcengine.com/docs/ark/model-pricing?lang=zh",
+        "adapter": "ark-video"
+      },
+      {
+        "id": "seedance-2-mini",
+        "name": "Seedance 2.0 Mini",
+        "vendor": "火山引擎 方舟",
+        "access": "api",
+        "quality": 2,
+        "price": {
+          "unit": "per_second",
+          "basis": "16:9、输出 5 秒、无视频输入估算",
+          "tiers": {"480p": 0.23, "720p": 0.50, "1080p": null, "4k": null}
+        },
+        "strengths": ["全表最便宜的一档正规 API", "试拍阶段最省"],
+        "limits": ["只能当草稿", "细节与运动幅度都弱"],
+        "source": "https://docs.volcengine.com/docs/ark/model-pricing?lang=zh",
+        "adapter": "ark-video"
+      },
+      {
+        "id": "kling-v3",
+        "name": "可灵 v3",
+        "vendor": "快手 / 阿里云百炼",
+        "access": "api",
+        "quality": 4,
+        "price": {
+          "unit": "per_second",
+          "basis": "百炼刊例价；每档有 无声/有声 两价，取无声",
+          "tiers": {"480p": null, "720p": 0.6, "1080p": 0.8, "4k": 3.0},
+          "with_audio": {"720p": 0.9, "1080p": 1.2, "4k": 3.0}
+        },
+        "strengths": ["智能分镜能读剧本调机位", "音画同出，省一次对口型", "长镜头稳"],
+        "limits": ["有声档贵 50%", "单次时长按档位限制"],
+        "source": "https://help.aliyun.com/zh/model-studio/kling-v3-video-generation",
+        "adapter": "kling"
+      },
+      {
+        "id": "kling-4",
+        "name": "可灵 4.0",
+        "vendor": "快手",
+        "access": "api",
+        "quality": 5,
+        "price": {
+          "unit": "per_second",
+          "basis": "七牛云刊例价，文生视频；图生/视频编辑另有档位",
+          "tiers": {"480p": null, "720p": 1.0, "1080p": 1.5, "4k": null}
+        },
+        "strengths": ["单次 3–30 秒，1080p 立体声", "首中尾关键帧 + 最多 10 张参考图", "21:9 与大屏适配"],
+        "limits": ["贵，只给情绪最高点那几镜", "参考图多了容易抢脸"],
+        "source": "https://www.qiniu.com/ai/model/kling/kling-video-4.0",
+        "adapter": "kling"
+      },
+      {
+        "id": "wan-3",
+        "name": "Wan 3.0",
+        "vendor": "阿里 / 开源生态",
+        "access": "local",
+        "quality": 4,
+        "price": {"unit": "per_hour", "value": null, "note": "开源自建 0 元；云上按平台现价"},
+        "strengths": ["开源，可本机/租机跑，素材不出门", "画风可 LoRA 化，适合年代感统一"],
+        "limits": ["吃显存，24G 起比较舒服", "首帧一致性要调参"],
+        "source": "https://github.com/Wan-Video",
+        "adapter": "comfyui"
+      },
+      {
+        "id": "hailuo",
+        "name": "海螺（MiniMax）",
+        "vendor": "MiniMax",
+        "access": "api",
+        "quality": 4,
+        "price": {"unit": "per_second", "value": null, "note": "按平台现价，有套餐"},
+        "strengths": ["人物表情与口型自然", "中文配音一体"],
+        "limits": ["价格档位随活动变，需现场核"],
+        "source": "https://platform.minimaxi.com/",
+        "adapter": "openai-compatible"
+      },
+      {
+        "id": "vidu",
+        "name": "Vidu",
+        "vendor": "生数科技",
+        "access": "api",
+        "quality": 4,
+        "price": {"unit": "per_second", "value": null, "note": "按平台现价"},
+        "strengths": ["多主体参考一致性好", "首尾帧衔接稳"],
+        "limits": ["风格偏动漫，写实年代感要压提示词"],
+        "source": "https://platform.vidu.cn/",
+        "adapter": "openai-compatible"
+      }
+    ],
+    "photo_motion": [
+      {
+        "id": "liveportrait",
+        "name": "LivePortrait",
+        "vendor": "开源（快手）",
+        "access": "local",
+        "quality": 3,
+        "price": {"unit": "per_hour", "value": null, "note": "本机 0 元；租机 2–4 元/时"},
+        "strengths": ["把一张老照片变成会呼吸、会点头的 3–5 秒", "不改变五官，只加微表情"],
+        "limits": ["头动幅度大了会变形", "侧脸差"],
+        "source": "https://github.com/KwaiVGI/LivePortrait",
+        "adapter": "comfyui"
+      },
+      {
+        "id": "kling-firstlast",
+        "name": "可灵首尾帧",
+        "vendor": "快手",
+        "access": "api",
+        "quality": 4,
+        "price": {"unit": "per_second", "value": null, "note": "同 kling 档位价，按秒"},
+        "strengths": ["一张照片推到另一张照片，中间自动补运动", "适合今昔对照"],
+        "limits": ["两张差异太大时中间会糊"],
+        "source": "https://www.qiniu.com/ai/model/kling/kling-video-4.0",
+        "adapter": "kling"
+      },
+      {
+        "id": "kenburns",
+        "name": "推拉摇移（ffmpeg）",
+        "vendor": "本项目",
+        "access": "local",
+        "quality": 5,
+        "price": {"unit": "per_second", "value": 0.0, "note": "0 元"},
+        "strengths": ["老照片最稳的做法，永不出错", "批量、可逆、不花钱"],
+        "limits": ["没有人动，只有画面动", "不能替代情绪高点"],
+        "source": "scripts/render.py",
+        "adapter": "ffmpeg"
+      }
+    ],
+    "tts": [
+      {
+        "id": "doubao-tts",
+        "name": "豆包语音合成",
+        "vendor": "火山引擎",
+        "access": "api",
+        "quality": 5,
+        "price": {"unit": "per_1k_chars", "value": null, "note": "按字符计费，见语音技术控制台账单"},
+        "strengths": ["中文自然，能压住播音腔", "多音色、可调语速停顿"],
+        "limits": ["情感强度靠提示词，飙戏会假"],
+        "source": "https://www.volcengine.com/product/tts",
+        "adapter": "volc-tts"
+      },
+      {
+        "id": "cosyvoice",
+        "name": "CosyVoice",
+        "vendor": "阿里开源",
+        "access": "local",
+        "quality": 4,
+        "price": {"unit": "per_hour", "value": null, "note": "本机 0 元；租机 2–4 元/时"},
+        "strengths": ["3 秒样本就能克隆音色（需本人授权）", "可离线，声音不出本机"],
+        "limits": ["情感控制不如商用", "要显卡"],
+        "source": "https://github.com/FunAudioLLM/CosyVoice",
+        "adapter": "comfyui"
+      },
+      {
+        "id": "indextts",
+        "name": "IndexTTS",
+        "vendor": "B 站开源",
+        "access": "local",
+        "quality": 4,
+        "price": {"unit": "per_hour", "value": null, "note": "本机 0 元；租机 2–4 元/时"},
+        "strengths": ["中文韵律好，长句不塌", "支持时长控制"],
+        "limits": ["部署麻烦", "音色库少"],
+        "source": "https://github.com/index-tts/index-tts",
+        "adapter": "comfyui"
+      },
+      {
+        "id": "fish-audio",
+        "name": "Fish Audio",
+        "vendor": "Fish",
+        "access": "api",
+        "quality": 4,
+        "price": {"unit": "per_1k_chars", "value": null, "note": "按平台现价，有免费额度"},
+        "strengths": ["多语言、音色市场现成", "API 简单"],
+        "limits": ["中文情绪略平", "免费额度有并发限制"],
+        "source": "https://fish.audio/",
+        "adapter": "openai-compatible"
+      },
+      {
+        "id": "jianying-tts",
+        "name": "剪映朗读",
+        "vendor": "字节跳动",
+        "access": "web",
+        "quality": 3,
+        "price": {"unit": "subscription", "value": null, "note": "剪映会员内含"},
+        "strengths": ["零成本（已有会员）", "音色多，试听快"],
+        "limits": ["不能批量 API，长片要手工", "导出受会员限制"],
+        "source": "https://www.capcut.cn/",
+        "adapter": "manual"
+      }
+    ],
+    "music": [
+      {
+        "id": "suno",
+        "name": "Suno",
+        "vendor": "Suno",
+        "access": "web",
+        "quality": 5,
+        "price": {"unit": "subscription", "value": null, "note": "订阅制，按积分"},
+        "strengths": ["器乐质量最高一档", "能给到具体乐器与速度"],
+        "limits": ["商用授权按订阅档位，交付前必须看清", "中文歌词语感一般，纯器乐最稳"],
+        "source": "https://suno.com/",
+        "adapter": "manual"
+      },
+      {
+        "id": "haimian",
+        "name": "海绵音乐",
+        "vendor": "字节跳动",
+        "access": "web",
+        "quality": 4,
+        "price": {"unit": "free", "value": 0, "note": "免费额度 + 会员"},
+        "strengths": ["中文情绪对味，民乐/年代感可用", "生成快"],
+        "limits": ["商用条款按平台规则", "长曲结构容易重复"],
+        "source": "https://www.haimian.com/",
+        "adapter": "manual"
+      },
+      {
+        "id": "licensed-library",
+        "name": "已授权曲库",
+        "vendor": "Artlist / Epidemic / 爱给网等",
+        "access": "local",
+        "quality": 5,
+        "price": {"unit": "subscription", "value": null, "note": "按曲库订阅，单曲授权另计"},
+        "strengths": ["授权链最干净，商用最安全", "有情绪标签，选曲快"],
+        "limits": ["容易撞曲", "老歌/年代曲要单独买"],
+        "source": "references/music-and-mix.md",
+        "adapter": "file"
+      },
+      {
+        "id": "project-bgm",
+        "name": "客户自带 BGM",
+        "vendor": "客户",
+        "access": "local",
+        "quality": 5,
+        "price": {"unit": "free", "value": 0, "note": "0 元"},
+        "strengths": ["老人熟悉的歌，情绪一击即中", "成本为零"],
+        "limits": ["必须确认授权并登记 bgm_license", "音质参差，要修"],
+        "source": "references/music-and-mix.md",
+        "adapter": "file"
+      }
+    ],
+    "lipsync": [
+      {
+        "id": "kling-lip",
+        "name": "可灵对口型",
+        "vendor": "快手",
+        "access": "api",
+        "quality": 4,
+        "price": {"unit": "per_second", "value": null, "note": "按平台现价"},
+        "strengths": ["中文口型准", "和视频生成同账号，一条链走完"],
+        "limits": ["只认它自己生成的片段效果最好"],
+        "source": "https://app.klingai.com/",
+        "adapter": "kling"
+      },
+      {
+        "id": "sync-so",
+        "name": "Sync.so",
+        "vendor": "Sync Labs",
+        "access": "api",
+        "quality": 5,
+        "price": {"unit": "per_second", "value": null, "note": "按秒计费，见官网价目"},
+        "strengths": ["业界口型最准的一档", "不改脸，只改嘴"],
+        "limits": ["贵", "需要公网可访问的视频 URL"],
+        "source": "https://sync.so/",
+        "adapter": "http"
+      },
+      {
+        "id": "heygen",
+        "name": "HeyGen",
+        "vendor": "HeyGen",
+        "access": "api",
+        "quality": 5,
+        "price": {"unit": "per_minute", "value": null, "note": "按分钟/额度，见官网"},
+        "strengths": ["数字人 + 对口型一体", "多语种"],
+        "limits": ["偏数字人，实拍片段要另走 avatar 接口"],
+        "source": "https://www.heygen.com/",
+        "adapter": "http"
+      },
+      {
+        "id": "wav2lip",
+        "name": "Wav2Lip / LatentSync",
+        "vendor": "开源",
+        "access": "local",
+        "quality": 3,
+        "price": {"unit": "per_hour", "value": null, "note": "本机 0 元；租机 2–4 元/时"},
+        "strengths": ["完全离线，素材不出门", "成本只有一个机时"],
+        "limits": ["嘴部清晰度一般，1080p 会糊", "要人脸检测，侧脸失败"],
+        "source": "https://github.com/Rudrabha/Wav2Lip",
+        "adapter": "comfyui"
+      }
+    ],
+    "restore": [
+      {
+        "id": "seedream-edit",
+        "name": "Seedream 图像编辑",
+        "vendor": "火山引擎",
+        "access": "api",
+        "quality": 5,
+        "price": {"unit": "per_image", "value": 0.30, "note": "同出图价，0.30 元起/张"},
+        "strengths": ["去划痕、去色偏、轻微上色一次说清", "不重绘五官（提示词约束住）"],
+        "limits": ["容易“顺手”改脸，必须写禁止项", "老照片高频细节会磨平"],
+        "source": "https://www.volcengine.com/product/ark/",
+        "adapter": "ark-image"
+      },
+      {
+        "id": "medkit",
+        "name": "字节 MedKit 图像",
+        "vendor": "字节跳动",
+        "access": "api",
+        "quality": 5,
+        "price": {"unit": "per_image", "value": null, "note": "按调用量，见控制台"},
+        "strengths": ["画质评估、去背景、人脸打码、超分都在一套里", "批量稳定"],
+        "limits": ["不是“修复老照片”专用，要自己组合"],
+        "source": "byted-mediakit-image 技能",
+        "adapter": "http"
+      },
+      {
+        "id": "realesrgan",
+        "name": "Real-ESRGAN",
+        "vendor": "开源",
+        "access": "local",
+        "quality": 3,
+        "price": {"unit": "free", "value": 0, "note": "0 元，吃本机算力"},
+        "strengths": ["免费、批量、可离线", "只放大不编内容，最安全"],
+        "limits": ["不修划痕、不上色", "放大 4 倍后噪点也放大"],
+        "source": "https://github.com/xinntao/Real-ESRGAN",
+        "adapter": "local-cmd"
+      },
+      {
+        "id": "arc-tencent",
+        "name": "腾讯 ARC",
+        "vendor": "腾讯",
+        "access": "web",
+        "quality": 4,
+        "price": {"unit": "free", "value": 0, "note": "网页免费，有次数限制"},
+        "strengths": ["老照片修复/上色效果直观", "零成本试"],
+        "limits": ["不能批量 API", "商用条款要确认"],
+        "source": "https://arc.tencent.com/",
+        "adapter": "manual"
+      }
+    ],
+    "upscale": [
+      {
+        "id": "topaz",
+        "name": "Topaz Video AI",
+        "vendor": "Topaz Labs",
+        "access": "local",
+        "quality": 5,
+        "price": {"unit": "license", "value": null, "note": "买断制，见官网"},
+        "strengths": ["1080p 上 4K 最稳", "去噪与去隔行强"],
+        "limits": ["贵", "对 AI 生成的脸会“修得更假”"],
+        "source": "https://www.topazlabs.com/",
+        "adapter": "local-cmd"
+      },
+      {
+        "id": "ffmpeg-lanczos",
+        "name": "ffmpeg lanczos",
+        "vendor": "本项目",
+        "access": "local",
+        "quality": 3,
+        "price": {"unit": "free", "value": 0, "note": "0 元"},
+        "strengths": ["零成本、批处理、不会改内容", "大屏前最后一道兜底"],
+        "limits": ["糊的放大了还是糊", "不增细节"],
+        "source": "scripts/render.py",
+        "adapter": "ffmpeg"
+      }
+    ]
+  }
+}

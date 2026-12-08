@@ -1,0 +1,98 @@
+{
+  "_说明": "套餐与增项的唯一定价源，quote.py 读这个文件。改价只改这里，不要改脚本。价格按 2026 年国内可比服务定，见 docs/15、docs/16。",
+  "currency": "CNY",
+  "tiers": [
+    {
+      "id": "memorial",
+      "name": "纪念版",
+      "price": 2999,
+      "duration": "2–3 分钟",
+      "scenes": "8–12",
+      "interviews": "1 次 60 分钟（可线上）",
+      "photos": "20 张内，基础调色",
+      "motion": "0–1 条",
+      "voice": "普通话 1 版",
+      "deliverables": ["竖屏 1080×1920", "SRT 字幕"],
+      "revisions": "1 轮（局部）",
+      "days": "5–7 天",
+      "fit": "生日、小型家宴"
+    },
+    {
+      "id": "standard",
+      "name": "标准版",
+      "price": 4999,
+      "duration": "4–6 分钟",
+      "scenes": "12–18",
+      "interviews": "2 次 × 90 分钟",
+      "photos": "40 张内，含修复 5 张",
+      "motion": "1–2 条",
+      "voice": "普通话 1 版 + 方言可选",
+      "deliverables": ["竖屏 1080×1920", "横屏 1920×1080", "SRT 字幕"],
+      "revisions": "2 轮（局部）",
+      "days": "7–10 天",
+      "fit": "退休家宴、寿宴、金婚"
+    },
+    {
+      "id": "family",
+      "name": "家族版",
+      "price": 8999,
+      "duration": "8–12 分钟",
+      "scenes": "20–30",
+      "interviews": "3 次 × 90 分钟 + 1 位家人补充采访",
+      "photos": "80 张内，含修复 15 张",
+      "motion": "3–4 条",
+      "voice": "2 版（普通话 + 方言/家人原声）",
+      "deliverables": ["竖屏", "横屏", "现场大屏版", "SRT", "封面图"],
+      "revisions": "3 轮（含 1 次结构修改）",
+      "days": "12–15 天",
+      "fit": "家族留存、追思、战友会"
+    },
+    {
+      "id": "legacy",
+      "name": "传承版",
+      "price": 19800,
+      "price_note": "起",
+      "duration": "15–25 分钟",
+      "scenes": "35–50",
+      "interviews": "上门 2 天，采访 4–6 人",
+      "photos": "不限，含重度修复与上色",
+      "motion": "6–8 条",
+      "voice": "多版本 + 家人原声混录",
+      "deliverables": ["全套版本", "纪念册 PDF", "二维码纪念页", "U 盘礼盒"],
+      "revisions": "不限轮次，至验收",
+      "days": "20–30 天",
+      "fit": "企业家、老干部、家族史"
+    }
+  ],
+  "addons": [
+    { "id": "extra_min", "name": "加时长", "price": 300, "unit": "分钟", "note": "超过套餐 20% 起算" },
+    { "id": "extra_person", "name": "加受访者", "price": 600, "unit": "人", "note": "含采访、转录、入片" },
+    { "id": "rush", "name": "加急（周期压缩 40%）", "price": 0, "unit": "单", "percent": 40, "note": "旺季不接" },
+    { "id": "travel", "name": "异地上门", "price": 1200, "unit": "天", "note": "高铁 4 小时内，差旅实报实销" },
+    { "id": "restore", "name": "老照片重度修复", "price": 80, "unit": "张" },
+    { "id": "colorize", "name": "老照片上色", "price": 60, "unit": "张", "note": "需客户确认年代颜色" },
+    { "id": "dialect", "name": "方言配音", "price": 400, "unit": "版" },
+    { "id": "family_voice", "name": "家人原声混录", "price": 500, "unit": "单" },
+    { "id": "photobook", "name": "纪念册 PDF（20 页）", "price": 800, "unit": "本", "note": "印刷另计" },
+    { "id": "qrpage", "name": "二维码纪念页", "price": 600, "unit": "年" },
+    { "id": "usb", "name": "U 盘礼盒", "price": 150, "unit": "套", "note": "含刻字" },
+    { "id": "memorial_rush", "name": "追思片 24 小时交付", "price": 0, "unit": "单", "percent": 80, "note": "需夜间排期，限量" },
+    { "id": "anniversary", "name": "周年更新", "price": 0, "unit": "单", "tier_percent": 20, "note": "需我方留档素材" }
+  ],
+  "b2b": [
+    { "id": "b2b_retire_10", "name": "荣休仪式（10 人内）", "price": 1200, "unit": "人", "note": "3 分钟片 + 现场播放" },
+    { "id": "b2b_retire_30", "name": "荣休仪式（30 人以上）", "price": 900, "unit": "人", "note": "需 2 名剪辑并行" },
+    { "id": "b2b_veteran", "name": "军休干部纪念", "price": 3000, "unit": "人", "note": "3000–6000，保密要求高" },
+    { "id": "b2b_group", "name": "节日群像（5–8 分钟）", "price": 8000, "unit": "条", "note": "教师节/医师节，采访 6–10 人" }
+  ],
+  "policy": {
+    "deposit": 0.5,
+    "deposit_large": 0.4,
+    "deposit_large_threshold": 10000,
+    "accept_days": 7,
+    "archive_months": 24,
+    "floor_price": 2500,
+    "memorial_floor_price": 3500,
+    "family_discount": { "second": 0.9, "third": 0.8 }
+  }
+}

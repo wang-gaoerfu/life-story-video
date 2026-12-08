@@ -27,6 +27,22 @@
 
 ---
 
+## 市场在哪：三个数字
+
+| 数字 | 含义 |
+|---|---|
+| 60 岁以上 **3.1 亿**，占 22.0% | 国家统计局 2024 年公报 |
+| 城镇职工养老保险**离退休人员 1.47 亿** | 人社部 2024 年公报，最接近"退休人员"的官方口径 |
+| 银发经济 **约 7 万亿**，2035 年预计 30 万亿 | 《银发经济蓝皮书（2024）》 |
+
+再补两个：老年大学约 10.5 万所、线上线下学员约 3000 万，只覆盖 60+ 人口的 8% 左右；60 岁以上网民 1.56 亿——片子要能自己在家族群里转。
+
+**但市场不是空白，是分层。** 模板工具 0–99 元、AI 回忆录 399–3000 元、纪念视频工作室 1999 元起、采访式人生故事 5999 元起、专业家族纪录片 1–5 万元。中间 **3000–9000 元、采访驱动、7–15 天、可改可迭代** 这一段是空的，本项目就落在这里。
+
+完整的数据、竞品拆解、单位经济与渠道打法见 [docs/15 市场与竞争格局](docs/15-市场与竞争格局.md)。
+
+---
+
 ## 三条硬规矩
 
 | # | 规矩 | 为什么 |
@@ -53,6 +69,9 @@
 | 动态镜头按秒计费，报价靠拍脑袋 | `estimate.py`：条数、秒数、字数、成本、报价参考一次算完 | `python skill/scripts/estimate.py ./项目/project.json` |
 | 对白只有"人在动"，嘴型对不上 | `lipsync.py` + `cloud.py`：音轨自动拼好，后端四选一——租机（ssh）、云 ComfyUI、任意 REST、Replicate | `python skill/scripts/lipsync.py ./项目/project.json --provider ssh --write` |
 | 本机没显卡、装不了 Wav2Lip | `cloud.py` 四后端一份配置，`provider` 改一行切换；`--dry-run` 先看请求再花钱 | `python skill/scripts/cloud.py plan ./项目/cloud.json --kind lipsync --video a.mp4 --audio b.wav` |
+| 不知道该收多少钱，报价靠拍脑袋 | 四档套餐 + 13 项增项 + 家族折扣 + 定金拆分，一份 JSON 定价源 | `python skill/scripts/quote.py --tier standard` |
+| 换个场合还按老一套拍 | 十六种场合的结构/音乐/结尾/禁忌，先对场合再动笔 | `skill/references/occasions.md` |
+| 采访问不出东西，老人只说「都挺好」 | 120 问提问卡 + 30 句追问 + 12 种情绪应对 | `skill/references/interview-kit.md` |
 | 商用 BGM 授权靠自觉 | `audio.bgm_license` 字段 + `qc.py --deliver` 硬校验 | `python skill/scripts/qc.py ./项目/project.json --deliver` |
 | 交付是个死文件，客户改一个字就要重渲 | `export_jianying.py`：导出视频/音频/字幕三轨的剪映草稿，客户自己拖 | `python skill/scripts/export_jianying.py ./项目/project.json` |
 
@@ -237,18 +256,22 @@ life-story-video/
 │   │   ├── motion-and-dialogue.md     # 动态镜头公式、循环方式、对白、音色表
 │   │   ├── music-and-mix.md           # BGM 选曲与混音参数
 │   │   ├── photo-restore.md           # 老照片修复/上色：分档判断、提示词、验收、边界
+│   │   ├── occasions.md               # 十六种场合：时长/画幅/结构/音乐/结尾/禁忌
+│   │   ├── interview-kit.md           # 120 问提问卡、30 句追问、12 种情绪应对
 │   │   └── qc-checklist.md            # 交付前检查清单
 │   ├── data/
 │   │   ├── style-presets.json         # 40 套风格配方 + 10 组配色
 │   │   ├── modifiers.json             # 8 个地域 + 7 种性格修饰层
 │   │   ├── pricing.example.json       # 单价模板，复制成 pricing.json 后改真实价格
-│   │   └── cloud.example.json         # 云后端模板，复制成项目/cloud.json 改 provider
+│   │   ├── cloud.example.json         # 云后端模板，复制成项目/cloud.json 改 provider
+│   │   └── packages.json              # 四档套餐 + 增项 + B 端 + 底线价（报价唯一源）
 │   └── scripts/
 │       ├── init_project.py            # 建项目骨架（--demo 可零依赖自测）
 │       ├── photo_prep.py              # 照片体检、联系表、安全区批处理
 │       ├── brief.py                   # 创作简报：匹配配方、锁定 style/narrative
 │       ├── prompt_build.py            # 批量生成提示词，锚点逐字一致
 │       ├── estimate.py                # 成本估算与报价参考
+│       ├── quote.py                   # 报价单生成（套餐/增项/折扣/定金）
 │       ├── lipsync.py                 # 对口型：对白音轨 + 本机命令 / 云后端
 │       ├── cloud.py                   # 云适配层：ssh / comfyui / http / replicate
 │       ├── faceswap.py                # 锁脸：锚点照片换回生成图的脸
@@ -289,6 +312,13 @@ life-story-video/
 | [12 素材驱动与风格分层](docs/12-素材驱动与风格分层.md) | 一部片一个味道：十一件事、地域与性格两层、style 如何驱动输出 |
 | [13 退休纪念片专项](docs/13-退休纪念片专项.md) | 六种场合的时长/画幅/结尾、老照片五种情况、子女代做怎么问、现场放映、伦理红线 |
 | [14 云服务接入](docs/14-云服务接入.md) | 租机/云 ComfyUI/REST/Replicate 四条路、价钱、锁脸三层、排错表、合规红线 |
+| [15 市场与竞争格局](docs/15-市场与竞争格局.md) | 人口与银发经济数据、五层竞品与价格带、空档定位、单位经济、渠道与季节性 |
+| [16 产品与定价](docs/16-产品与定价.md) | 四档套餐、13 项增项价目、报价话术、合同十條、B 端报价、价格底线 |
+| [17 采访与素材采集](docs/17-采访与素材采集.md) | 回忆疗法的依据、三次采访结构、提问卡、追问四法、情绪应对、家庭协作、翻拍指南 |
+| [18 交付与分发](docs/18-交付与分发.md) | 十种交付形态、编码参数、现场放映五件事、平台规范、无障碍、长期保存 |
+| [19 合规与伦理](docs/19-合规与伦理.md) | 肖像/个人信息/深度合成/AI 标识四条法规、三条内容红线、逝者 SOP、两页授权书、拒绝清单 |
+| [20 渠道与增长](docs/20-渠道与增长.md) | 三类客户、八条渠道、B 端五步、20 个内容选题、转化漏斗、转介绍 |
+| [21 运营与排期](docs/21-运营与排期.md) | 10 天排期、同时 6 单的错位排法、角色、素材命名、外包边界、客服话术、危机处理 |
 
 ---
 
@@ -378,6 +408,7 @@ life-story-video/
 - [x] 老照片修复/上色的分档判断与提示词（`skill/references/photo-restore.md`）
 - [ ] 16:9 大屏版默认布局
 - [x] 云服务接入（租机 / ComfyUI / REST / Replicate）与锁脸
+- [x] 市场调研、四档套餐与报价工具、十六种场合手册、120 问采访卡、合规与授权模板
 - [ ] 提示词案例库（按年代 / 地区 / 职业分类）
 - [ ] 英文版文档
 

@@ -80,6 +80,24 @@ python scripts/checkpoint.py <项目目录>/project.json --reset images
 
 **到闸门必须停下来问用户，并给出你的推荐（"我建议 X，因为 Y"），不要自己判过了。**
 
+### 0. 商务与场合（有人付钱时先做，自己家做可跳过）
+
+先定"卖给谁、卖多少、什么场合"，再谈创作。顺序不能反：场合决定时长与画幅，套餐决定采访次数，采访次数决定故事能有多厚。
+
+```bash
+python scripts/quote.py --list                                    # 四档套餐 + 全部增项 + B 端报价
+python scripts/quote.py --tier standard --title "父亲的六十年" --client "王女士" --out 报价单.md
+python scripts/quote.py --tier family --addon restore=10 --family 2
+```
+
+- 定价源只有一处：`data/packages.json`。改价改那里，不要改脚本，也不要口头报价。
+- 场合怎么拍读 `references/occasions.md`（十六种场合的时长/结构/音乐/结尾/禁忌）。
+- 客户还没定场合时，先问一句"这条片什么时候放、放给谁看"，比问预算有用。
+- 涉及换脸、拟声、逝者素材，**先签授权再收素材**，模板见 `docs/19-合规与伦理.md`。
+- 交付形态（竖屏/横屏/大屏/静音字幕/方言/分享版）在报价时就要写清，别等交付时加需求，见 `docs/18-交付与分发.md`。
+
+底线：单人单条低于 2500 元不做，追思片低于 3500 元不做；`quote.py` 会提示，但不会替你改价。
+
 ### 1. 收料：把口述变成档案
 
 读 `references/input-schema.md`，按"人物档案卡 + 事件节点表"向用户收集，或从用户提供的文字/录音/采访稿里自动抽取。
@@ -320,6 +338,8 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 - `references/style-recipes.md`：40 套风格配方（含混搭/覆盖/custom）、地域与性格修饰层、时代烙印表、叙事结构选型、母题与音乐定法、方法论出处
 - `references/qc-checklist.md`：交付前检查清单（含退休场景专项与叙事一致性）
 - `references/photo-restore.md`：老照片修复/上色的分档判断、提示词写法、四条验收标准与禁止修复的边界
+- `references/occasions.md`：十六种场合的时长/画幅/结构/音乐/结尾/禁忌/套餐对应
+- `references/interview-kit.md`：120 问提问卡、30 句追问、12 种情绪应对、设备检查单、电话预采访
 
 ## 脚本
 
@@ -331,6 +351,7 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 | `scripts/brief.py` | 创作简报：匹配配方、十一件事清单、锁定 style/narrative、自动过 brief 闸门 |
 | `scripts/prompt_build.py` | 按 characters/era_props/scenes 批量生成自然语言提示词，保证锚点逐字一致 |
 | `scripts/estimate.py` | 生成前的成本估算与报价参考 |
+| `scripts/quote.py` | 报价单生成：套餐 + 增项 + 家族折扣 + 定金拆分（读 `data/packages.json`） |
 | `scripts/lipsync.py` | 对白音轨抽取 + 本机命令 / 四种云后端 |
 | `scripts/cloud.py` | 云适配层：ssh 租机、云 ComfyUI、通用 REST、Replicate（`--dry-run` 先看请求） |
 | `scripts/faceswap.py` | 锁脸：用锚点照片把生成图的脸换回来（跨年龄一致性 L3） |

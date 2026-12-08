@@ -158,6 +158,8 @@ def main():
     ap.add_argument("project")
     ap.add_argument("--draft", action="store_true")
     ap.add_argument("--no-bgm", action="store_true")
+    ap.add_argument("--segment-seconds", type=float, default=0,
+                    help="按 N 秒切段渲染再拼接（长片用）。0 = 不切段")
     args = ap.parse_args()
 
     FF = ffmpeg_exe()
@@ -316,6 +318,16 @@ def main():
             WARN.append("%s 画面缺失：%s" % (sid, sc.get("src")))
             src = None
 
+        # 对口型：存在 lipsync.src 时优先用它（见 scripts/lipsync.py）
+        lip = sc.get("lipsync")
+        if lip and src is not None:
+            lp = root / (lip.get("src") or "")
+            if lp.exists() and lp.stat().st_size > 1024:
+                src = lp
+                log("  %s 使用对口型视频 %s" % (sid, lip.get("src")))
+            else:
+                WARN.append("%s 对口型视频缺失，回退到原片：%s" % (sid, lip.get("src")))
+
         scrim_h = int(H * 0.32)
         scrim = make_scrim(build / ("scrim_%dx%d.png" % (W, scrim_h)), W, scrim_h) if subs else None
 
@@ -384,42 +396,99 @@ def main():
                  "-c:a", "pcm_s16le", str(outa)], "audio %s" % p["id"])
             f.write("file '%s'\n" % str(outa).replace("\\", "/"))
 
-    # ---------- 4. 拼接 ----------
-    v_list = build / "vlist.txt"
-    with open(v_list, "w", encoding="utf-8") as f:
-        for i in range(len(plan)):
-            f.write("file '%s'\n" % str(build / "v" / ("%02d.mp4" % i)).replace("\\", "/"))
-    video_silent = build / "video_silent.mp4"
-    run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(v_list), "-c", "copy", str(video_silent)],
-        "concat video")
-    narration = build / "narration.wav"
-    run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(a_list), "-c", "copy", str(narration)],
-        "concat audio")
+    # ---------- 4. 分段拼接 ----------
+    # 长片一次合成容易超时/爆内存，按 --segment-seconds 切段，段内先各自混音出片，最后整体拼接。
+    seg_max = float(args.segment_seconds or 0)
+    groups = []
+    if seg_max > 0:
+        cur, acc = [], 0.0
+        for i, p in enumerate(plan):
+            if cur and acc + p["dur"] > seg_max + 0.01:
+                groups.append(cur)
+                cur, acc = [], 0.0
+            cur.append(i)
+            acc += p["dur"]
+        if cur:
+            groups.append(cur)
+    else:
+        groups = [list(range(len(plan)))]
+    if len(groups) > 1:
+        log("分段渲染：%d 段（每段上限 %.0f 秒）" % (len(groups), seg_max))
 
-    # ---------- 5. 混音 ----------
-    mix = build / "mix.wav"
-    use_bgm = bgm and bgm.exists() and not args.no_bgm
+    use_bgm = bool(bgm and bgm.exists() and not args.no_bgm)
     if bgm and not bgm.exists():
         WARN.append("BGM 缺失 %s，已跳过" % bgm)
-    if use_bgm:
-        fo_st = max(0.0, total - fade_out)
-        fc = ("[1:a]volume=%.3f,afade=t=in:st=0:d=%.2f,afade=t=out:st=%.2f:d=%.2f[b];"
-              "[0:a][b]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[a]"
-              % (bgm_vol, fade_in, fo_st, fade_out))
-        run([FF, "-y", "-i", str(narration), "-stream_loop", "-1", "-i", str(bgm),
-             "-filter_complex", fc, "-map", "[a]", "-t", "%.2f" % total,
-             "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(mix)], "mix bgm")
-    else:
-        run([FF, "-y", "-i", str(narration), "-af", "alimiter=limit=0.95",
-             "-t", "%.2f" % total, "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(mix)],
-            "mix plain")
 
-    # ---------- 6. 输出 ----------
     name = pj.get("output_name") or pj.get("title") or "life_story"
     name = re.sub(r"[\\/:*?\"<>|]", "_", name)
     final = out_dir / ("%s.mp4" % name)
-    run([FF, "-y", "-i", str(video_silent), "-i", str(mix), "-c:v", "copy",
-         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(final)], "mux")
+    parts = []
+    seg_offset = 0.0
+
+    for gi, idxs in enumerate(groups):
+        seg_ids = [plan[i]["id"] for i in idxs]
+        seg_dur = sum(plan[i]["dur"] for i in idxs)
+
+        v_list = build / ("vlist_%02d.txt" % gi)
+        with open(v_list, "w", encoding="utf-8") as f:
+            for i in idxs:
+                f.write("file '%s'\n" % str(build / "v" / ("%02d.mp4" % i)).replace("\\", "/"))
+        seg_video = build / ("seg_video_%02d.mp4" % gi)
+        run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(v_list), "-c", "copy",
+             str(seg_video)], "concat video %d" % gi)
+
+        a_list_seg = build / ("alist_%02d.txt" % gi)
+        with open(a_list_seg, "w", encoding="utf-8") as f:
+            for i in idxs:
+                f.write("file '%s'\n" % str(build / "a" / ("%02d.wav" % i)).replace("\\", "/"))
+        seg_narr = build / ("seg_narration_%02d.wav" % gi)
+        run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(a_list_seg), "-c:a", "pcm_s16le",
+             str(seg_narr)], "concat audio %d" % gi)
+
+        seg_mix = build / ("seg_mix_%02d.wav" % gi)
+        if use_bgm:
+            is_first, is_last = (gi == 0), (gi == len(groups) - 1)
+            fi = fade_in if is_first else 0.001
+            fo = fade_out if is_last else 0.001
+            fo_st = max(0.0, seg_dur - fo)
+            fc = ("[1:a]atrim=start=%.3f:end=%.3f,asetpts=PTS-STARTPTS,volume=%.3f,"
+                  "afade=t=in:st=0:d=%.3f,afade=t=out:st=%.3f:d=%.3f[b];"
+                  "[0:a][b]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[a]"
+                  % (seg_offset, seg_offset + seg_dur, bgm_vol, fi, fo_st, fo))
+            run([FF, "-y", "-i", str(seg_narr), "-stream_loop", "-1", "-i", str(bgm),
+                 "-filter_complex", fc, "-map", "[a]", "-t", "%.3f" % seg_dur,
+                 "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(seg_mix)],
+                "mix bgm %d" % gi)
+        else:
+            run([FF, "-y", "-i", str(seg_narr), "-af", "alimiter=limit=0.95",
+                 "-t", "%.3f" % seg_dur, "-ar", "48000", "-ac", "2",
+                 "-c:a", "pcm_s16le", str(seg_mix)], "mix plain %d" % gi)
+
+        part = build / ("part_%02d.mp4" % gi)
+        run([FF, "-y", "-i", str(seg_video), "-i", str(seg_mix), "-c:v", "copy",
+             "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(part)],
+            "mux %d" % gi)
+        parts.append(part)
+        log("  第 %d/%d 段完成：%s（%.2fs）" % (gi + 1, len(groups), ",".join(seg_ids), seg_dur))
+        seg_offset += seg_dur
+
+    # ---------- 5. 输出 ----------
+    if len(parts) == 1:
+        shutil.copyfile(parts[0], final)
+    else:
+        plist = build / "parts.txt"
+        with open(plist, "w", encoding="utf-8") as f:
+            for p in parts:
+                f.write("file '%s'\n" % str(p).replace("\\", "/"))
+        r = subprocess.run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(plist),
+                            "-c", "copy", str(final)], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        if r.returncode != 0:
+            WARN.append("分段 -c copy 拼接失败，已改用重编码拼接")
+            run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(plist),
+                 "-c:v", "libx264", "-crf", "20", "-preset", "veryfast",
+                 "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(final)],
+                "concat parts re-encode")
 
     # ---------- 7. 字幕 ----------
     def ts(t):

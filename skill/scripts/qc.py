@@ -1,10 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""成片质检：查时长、缺失素材、旁白溢出、黑帧、静音、音量峰值、字幕长度。
+"""成片质检：查时长、缺失素材、旁白溢出、黑帧、静音、音量峰值、字幕长度，
+以及交付级校验（BGM 授权、对口型、人物锚点引用）。
 
 用法：
     python qc.py <project.json>
+    python qc.py <project.json> --deliver     # 交付模式：授权/对口型缺失算不通过
 """
+import argparse
 import json
 import re
 import shutil
@@ -44,12 +47,46 @@ def dur_of(p):
 
 
 def main():
-    pj_path = Path(sys.argv[1]).resolve()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("project")
+    ap.add_argument("--deliver", action="store_true",
+                    help="交付模式：BGM 授权、对口型、全静帧等按不通过处理")
+    args = ap.parse_args()
+
+    pj_path = Path(args.project).resolve()
     root = pj_path.parent
     pj = json.loads(pj_path.read_text(encoding="utf-8-sig"))
     scenes = pj.get("scenes", [])
     gap = float(pj.get("audio", {}).get("gap", 0.55))
     total = 0.0
+
+    # 角色锚点引用校验
+    chars = {c.get("id"): c for c in (pj.get("characters") or [])}
+    n_clip_plan = 0
+    n_dialogue_on_still = 0
+    lip_ok = lip_missing = 0
+
+    for i, sc in enumerate(scenes, 1):
+        sid = sc.get("id") or "s%02d" % i
+        if sc.get("character") and sc["character"] not in chars:
+            BAD.append("%s 引用了不存在的角色 id：%s" % (sid, sc["character"]))
+        if sc.get("type") == "clip":
+            n_clip_plan += 1
+        if sc.get("dialogue") and sc.get("type") != "clip":
+            n_dialogue_on_still += 1
+            WARN.append("%s 有对白但不是 clip，嘴不动会显得假" % sid)
+        lip = sc.get("lipsync")
+        if lip:
+            lp = root / (lip.get("src") or "")
+            if lp.exists() and lp.stat().st_size > 1024:
+                lip_ok += 1
+            else:
+                lip_missing += 1
+                BAD.append("%s 声明了对口型视频但文件不存在：%s" % (sid, lip.get("src")))
+        elif pj.get("lipsync_enabled") and sc.get("dialogue") and sc.get("type") == "clip":
+            lip_missing += 1
+            (BAD if args.deliver else WARN).append(
+                "%s 开了 lipsync_enabled 但没生成对口型视频（跑 lipsync.py --write）" % sid)
 
     for i, sc in enumerate(scenes, 1):
         sid = sc.get("id") or "s%02d" % i
@@ -109,6 +146,39 @@ def main():
                 WARN.append("%s 字幕 %.1f 字/秒，念不完，需要加时长或删字" % (sid, len(tx) / max(d, 0.1)))
         total += d
 
+    # 目标时长
+    tgt = pj.get("target_seconds")
+    if tgt:
+        diff = abs(total - float(tgt))
+        if diff > float(tgt) * 0.15:
+            (BAD if args.deliver else WARN).append(
+                "总时长 %.0fs 与目标 %ss 差 %.0fs（超过 15%%）" % (total, tgt, diff))
+
+    # 动态镜头数量（硬规矩：不能全静帧）
+    if n_clip_plan == 0 and total > 30:
+        msg = "全片 0 个动态镜头，成片会像幻灯片（SKILL.md 硬规矩 1）"
+        (BAD if args.deliver and not pj.get("allow_all_stills") else WARN).append(msg)
+
+    # BGM 授权（交付模式强制）
+    aud = pj.get("audio", {})
+    lic = aud.get("bgm_license") or {}
+    bgm_rel = aud.get("bgm")
+    bgm_exists = bool(bgm_rel and (root / bgm_rel).exists())
+    lic_type = (lic.get("type") or "").strip()
+    if bgm_exists and not lic_type:
+        (BAD if args.deliver else WARN).append("BGM 没有授权信息（audio.bgm_license.type 为空）")
+    elif lic_type == "placeholder":
+        (BAD if args.deliver else WARN).append("BGM 还是占位音轨，交付前必须换成正式音乐")
+    elif lic_type and lic_type not in ("generated", "licensed", "public-domain", "cc0"):
+        WARN.append("BGM 授权类型不常见：%s（可用 generated / licensed / public-domain / cc0）" % lic_type)
+    if lic_type in ("generated", "licensed", "public-domain", "cc0") and not (lic.get("source") or "").strip():
+        (BAD if args.deliver else WARN).append("BGM 授权缺少来源（audio.bgm_license.source）")
+
+    if n_clip_plan or lip_ok or lip_missing:
+        print("动态镜头：计划 %d 条；对口型：完成 %d，缺 %d" % (n_clip_plan, lip_ok, lip_missing))
+    if n_dialogue_on_still:
+        print("对白配在静帧上：%d 处" % n_dialogue_on_still)
+
     print("计划总时长：%.1f 秒 / %d 镜" % (total, len(scenes)))
 
     outs = list((root / "output").glob("*.mp4")) if (root / "output").exists() else []
@@ -149,7 +219,8 @@ def main():
         print("  !   " + x)
     for x in BAD:
         print("  X   " + x)
-    print("\n结论：%s" % ("可交付（仍需人工完整看一遍）" if not BAD else "有问题，先修"))
+    mode = "交付模式" if args.deliver else "草稿模式"
+    print("\n结论（%s）：%s" % (mode, "可交付（仍需人工完整看一遍）" if not BAD else "有问题，先修"))
     sys.exit(1 if BAD else 0)
 
 

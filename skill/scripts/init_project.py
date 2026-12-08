@@ -19,21 +19,52 @@ TEMPLATE = {
     "output_name": "",
     "canvas": {"width": 1080, "height": 1920, "fps": 25},
     "font": {"path": "C:/Windows/Fonts/msyh.ttc"},
+    "style": "胶片颗粒，低饱和暖褐色调，纪实摄影，浅景深",
+    "target_seconds": 180,
+    "lipsync_enabled": False,
     "subtitle": {"size": 50, "margin_bottom": 250, "max_chars": 15, "border": 3},
+    "characters": [
+        {
+            "id": "main",
+            "name": "主角",
+            "anchor": "中国男性，方圆脸，浓眉，单眼皮，偏瘦，皮肤偏黑，表情克制",
+            "eras": [
+                {"from": 1960, "to": 1985, "anchor": "中国男性，12岁，方圆脸，浓眉，单眼皮，短寸黑发，偏瘦，皮肤偏黑"},
+                {"from": 1986, "to": 2005, "anchor": "中国男性，25岁，方圆脸，浓眉，单眼皮，短寸黑发，偏瘦，皮肤偏黑，穿深蓝工装夹克"},
+                {"from": 2006, "to": 2030, "anchor": "中国男性，50岁，方圆脸，浓眉，单眼皮，短发夹白，偏瘦，皮肤偏黑，穿深灰外套"},
+            ],
+        }
+    ],
+    "era_props": {
+        "1970s": "土坯墙、搪瓷缸、二八自行车",
+        "1980s": "水磨石地面、木质窗框、白炽灯、绿皮火车",
+        "1990s": "马赛克墙裙、铁皮暖壶、公用电话",
+        "2000s": "白瓷砖、CRT 电视、蓝白校服",
+        "2010s": "断桥铝窗、复合地板、LED 灯",
+        "2020s": "落地窗、木地板、干净空旷的客厅",
+    },
     "audio": {
         "bgm": "bgm/main.mp3",
         "bgm_volume": 0.18,
         "narration_volume": 1.0,
         "gap": 0.55,
+        "line_gap": 0.45,
         "fade_in": 1.2,
         "fade_out": 2.2,
         "narration_delay": 0.3,
+        "bgm_license": {"type": "", "source": "", "license": "", "expires": ""},
     },
     "scenes": [
         {"id": "s01", "type": "title", "card_title": "", "card_sub": "", "duration": 4.0},
         {
             "id": "s02",
             "type": "photo",
+            "year": 1978,
+            "character": "main",
+            "action": "站在门口，抬头看着窗户",
+            "place": "北方小院门口",
+            "light": "傍晚侧逆光，尘埃在光里浮动",
+            "shot": "中远景",
             "src": "photos/示例.jpg",
             "motion": "zoom_in",
             "narration": "audio/s02.wav",
@@ -49,7 +80,15 @@ DEMO = {
     "output_name": "环境自测",
     "canvas": {"width": 1080, "height": 1920, "fps": 25},
     "font": {"path": "C:/Windows/Fonts/msyh.ttc"},
+    "style": "胶片颗粒，低饱和暖褐色调，纪实摄影，浅景深",
+    "lipsync_enabled": False,
     "subtitle": {"size": 50, "margin_bottom": 250, "max_chars": 15, "border": 3},
+    "characters": [
+        {"id": "main", "name": "主角",
+         "anchor": "中国男性，方圆脸，浓眉，单眼皮，短寸黑发，偏瘦，皮肤偏黑",
+         "eras": [{"from": 1960, "to": 2030, "anchor": "中国男性，40岁，方圆脸，浓眉，单眼皮，短寸黑发，偏瘦，皮肤偏黑"}]}
+    ],
+    "era_props": {"1970s": "土坯墙、搪瓷缸", "1990s": "水磨石地面、白炽灯"},
     "audio": {
         "bgm": "bgm/main.wav",
         "bgm_volume": 0.0,
@@ -58,6 +97,7 @@ DEMO = {
         "fade_in": 1.0,
         "fade_out": 1.5,
         "narration_delay": 0.3,
+        "bgm_license": {"type": "placeholder", "source": "init_project --demo", "license": "n/a", "expires": ""},
     },
     "scenes": [
         {
@@ -70,6 +110,12 @@ DEMO = {
         {
             "id": "s02",
             "type": "photo",
+            "year": 1990,
+            "character": "main",
+            "action": "站在门口抬头看",
+            "place": "北方小院门口",
+            "light": "傍晚侧逆光",
+            "shot": "中远景",
             "src": "images/demo_01.png",
             "motion": "zoom_in",
             "narration": "audio/demo_01.wav",
@@ -79,6 +125,12 @@ DEMO = {
         {
             "id": "s03",
             "type": "photo",
+            "year": 2010,
+            "character": "main",
+            "action": "坐在桌前低头写字",
+            "place": "老屋书桌前",
+            "light": "台灯一盏，背景全暗",
+            "shot": "中景",
             "src": "images/demo_02.png",
             "motion": "pan_left",
             "narration": "audio/demo_02.wav",
@@ -200,6 +252,17 @@ def main():
         ("archive.md", "# 人物档案卡\n\n"),
         ("script.md", "# 节点卡脚本\n\n"),
         ("storyboard.md", "# 分镜表\n\n| 镜号 | 时长 | 景别 | 运镜 | 画面描述 | 来源 | 旁白 | 字幕 | 音乐 |\n|---|---|---|---|---|---|---|---|---|\n"),
+        ("bgm/授权说明.md",
+         "# BGM 授权说明\n\n"
+         "交付前必须填完，`qc.py --deliver` 会校验。\n\n"
+         "| 项 | 内容 |\n|---|---|\n"
+         "| 文件名 | main.mp3 |\n"
+         "| 来源 | 自生成 / 曲库名 / 平台名 |\n"
+         "| 授权类型 | 自生成 / 已购买商用授权 / 公共领域 / CC0 |\n"
+         "| 授权凭证 | 订单号 / 授权书链接 / 生成记录 |\n"
+         "| 有效期 | 永久 / 2026-12-31 |\n"
+         "| 可商用 | 是 / 否 |\n\n"
+         "红线：平台热门曲、影视原声、流行歌，一律不能用在交付成片里，哪怕只用了 10 秒。\n"),
     ]:
         p = root / name
         if not p.exists():
@@ -210,10 +273,16 @@ def main():
     if args.demo:
         here = Path(__file__).resolve().parent
         print("下一步：")
-        print("  python \"%s\" \"%s\"" % (here / "render.py", target))
+        print("  python \"%s\" \"%s\" --segment-seconds 6" % (here / "render.py", target))
         print("  python \"%s\" \"%s\"" % (here / "qc.py", target))
     else:
-        print("下一步：填 project.json 的 scenes，把素材放进 photos/images/audio/bgm，再运行 render.py")
+        here = Path(__file__).resolve().parent
+        print("下一步：")
+        print("  1 填 project.json 的 characters（人物锚点）与 scenes（分镜）")
+        print("  2 生成提示词：python \"%s\" \"%s\"" % (here / "prompt_build.py", target))
+        print("  3 算成本：    python \"%s\" \"%s\"" % (here / "estimate.py", target))
+        print("  4 出片：      python \"%s\" \"%s\"" % (here / "render.py", target))
+        print("  5 质检：      python \"%s\" \"%s\" --deliver" % (here / "qc.py", target))
 
 
 if __name__ == "__main__":

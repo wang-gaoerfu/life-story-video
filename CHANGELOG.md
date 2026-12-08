@@ -4,6 +4,47 @@
 
 ---
 
+## v1.1.0 — 2026-12-08
+
+补齐 v1.0 "诚实清单"里的五项缺口。**代码与文档已完成，受账号额度限制未做整片实测**，实测报告见 Roadmap。
+
+### 新增脚本
+
+- `scripts/estimate.py`：按 `pricing.json` 估算静帧/动态/配音/对口型成本，输出"成本 × 2 / × 3"的报价参考；支持 `--retry` 重试系数、`--json`。
+- `scripts/prompt_build.py`：从 `characters` / `eras` / `era_props` / `scenes` 批量生成提示词到 `prompts/`，保证人物锚点全片逐字一致。
+- `scripts/lipsync.py`：把一镜内所有对白按顺序拼成 16kHz 音轨，按命令模板调用外部对口型工具，产出 `clips/<id>_lip.mp4` 并写回 `lipsync` 字段；无模型时 `--dry-run` 给手动路线。
+
+### 渲染
+
+- `render.py --segment-seconds N`：分段渲染（段内混音、BGM 用 `atrim` 偏移保持连续、段边界只留 0.001s 淡化），最后整体拼接；`-c copy` 失败自动回退重编码。
+- `render.py` 优先使用 `scenes[].lipsync.src`（对口型成品），缺失时告警并回退原片。
+- 单段渲染与旧版行为一致（默认 `--segment-seconds 0`）。
+
+### 质检
+
+- `qc.py --deliver`：交付级硬校验——BGM 授权缺失/占位、开了 `lipsync_enabled` 但缺对口型、全静帧（无 `allow_all_stills`）、总时长偏离 `target_seconds` 超 15%。
+- 新增：`scenes[].character` 引用校验、对白配静帧告警、动态镜头与对口型统计。
+
+### 配置
+
+- `project.json` 新增 `style`、`target_seconds`、`lipsync_enabled`、`characters[]`、`era_props`、`audio.bgm_license`、`scenes[].lipsync`、`micro_action`、`env_motion`、`allow_all_stills`。
+- `init_project.py` 模板同步升级；新建项目自动生成 `bgm/授权说明.md`。
+
+### 文档
+
+- 新增 `docs/08-成本与长片.md`（成本结构、省钱八条、分段原理与复查、报价模板）
+- 新增 `docs/09-人物一致性.md`（L1/L2/L3 三级方案、跨年龄只改四件事、验证与回退）
+- `docs/03` 增"对口型"一节；`docs/05` 增"授权登记"；`docs/06` 增"交付模式"与"长片检查"；`docs/00` 更新状态表
+- `skill/references/`：`input-schema` 全量重写（含新字段）、`qc-checklist` 增交付级校验、`music-and-mix` 增授权表
+- `skill/SKILL.md`：工作流从 8 步扩到 10 步（新增成本估算、对口型），补脚本表与交付硬要求
+
+### 修复
+
+- `input-schema` 示例里重复的 `s03` 镜号
+- `render.py` 中对口型视频缺失时静默回退（现在会告警）
+
+---
+
 ## v1.0.0 — 2026-12-08
 
 首个公开版本。从一条真实的抖音视频（儿媳给铁路工人公公做的退休礼物，11 分半）逆向拆解出来，重做成一套可复用、可执行的流程。

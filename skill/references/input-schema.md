@@ -49,7 +49,27 @@
   "output_name": "小辉的一生_60s",
   "canvas": { "width": 1080, "height": 1920, "fps": 25 },
   "font": { "path": "C:/Windows/Fonts/msyh.ttc" },
+  "style": "胶片颗粒，低饱和暖褐色调，纪实摄影，浅景深",
+  "target_seconds": 180,
+  "lipsync_enabled": false,
   "subtitle": { "size": 50, "margin_bottom": 250, "max_chars": 15, "border": 3 },
+  "characters": [
+    {
+      "id": "main",
+      "name": "小辉",
+      "anchor": "中国男性，方圆脸，浓眉，单眼皮，偏瘦，皮肤偏黑，表情克制",
+      "eras": [
+        { "from": 1960, "to": 1985, "anchor": "中国男性，12岁，方圆脸，浓眉，单眼皮，短寸黑发，偏瘦，皮肤偏黑" },
+        { "from": 1986, "to": 2005, "anchor": "中国男性，25岁，方圆脸，浓眉，单眼皮，短寸黑发，偏瘦，皮肤偏黑，穿深蓝工装夹克" },
+        { "from": 2006, "to": 2030, "anchor": "中国男性，50岁，方圆脸，浓眉，单眼皮，短发夹白，偏瘦，皮肤偏黑，穿深灰外套" }
+      ]
+    }
+  ],
+  "era_props": {
+    "1970s": "土坯墙、搪瓷缸、二八自行车",
+    "1980s": "水磨石地面、木质窗框、白炽灯、绿皮火车",
+    "1990s": "马赛克墙裙、铁皮暖壶、公用电话"
+  },
   "audio": {
     "bgm": "bgm/main.mp3",
     "bgm_volume": 0.18,
@@ -57,7 +77,13 @@
     "gap": 0.55,
     "line_gap": 0.45,
     "fade_in": 1.2,
-    "fade_out": 2.2
+    "fade_out": 2.2,
+    "bgm_license": {
+      "type": "generated",
+      "source": "自生成（音乐模型，2026-12-08）",
+      "license": "AI 生成，可商用",
+      "expires": "永久"
+    }
   },
   "scenes": [
     {
@@ -70,6 +96,12 @@
     {
       "id": "s02",
       "type": "photo",
+      "year": 1976,
+      "character": "main",
+      "action": "站在门口，抬头看着黑着灯的窗户",
+      "place": "铁路家属院门口",
+      "light": "傍晚侧逆光，尘埃在光里浮动",
+      "shot": "中远景",
       "src": "photos/1985_老屋.jpg",
       "motion": "zoom_in",
       "narration": "audio/s02.wav",
@@ -78,20 +110,16 @@
     },
     {
       "id": "s03",
-      "type": "image",
-      "src": "images/s03.png",
-      "duration": 8.5,
-      "motion": "pan_right",
-      "narration": "audio/s03.wav",
-      "subtitle": "十六岁，他跟着师傅上了站台。"
-    },
-    {
-      "id": "s03",
       "type": "clip",
+      "year": 1980,
+      "character": "main",
       "src": "clips/s03.mp4",
       "loop_mode": "boomerang",
       "narration": "audio/s03_nar.wav",
       "subtitle": "十六岁，他跟着师傅上了站台。",
+      "micro_action": "弯腰指着脚下道岔，嘴唇小幅开合",
+      "env_motion": "蒸汽从两人之间缓慢飘过",
+      "lipsync": { "engine": "wav2lip", "src": "clips/s03_lip.mp4" },
       "dialogue": [
         { "src": "audio/s03_shifu.wav", "speaker": "师傅", "text": "站近点，看仔细了。没看清就问，别靠猜。" },
         { "src": "audio/s03_shaonian.wav", "speaker": "少年", "text": "知道了，师傅。" }
@@ -125,6 +153,25 @@
 - `dialogue`：对白数组，每项 `{src, speaker, text, gap?}`。`gap` 默认取 `audio.line_gap`（0.45 秒）。
 - `subtitle`：旁白的字幕文本，用 `\n` 手动断行；超过 `max_chars` 脚本会自动再断。对白字幕由脚本按 `speaker：text` 生成，不要写进 `subtitle`。
 - `transition`：默认 `fade`（0.3 秒），可设 `none`。
+
+### 人物与提示词相关（`prompt_build.py` 用）
+
+- `style`：全片统一的画质描述，拼在每条图像提示词末尾。
+- `characters[]`：`{id, name, anchor, eras[]}`。`eras[]` 按 `{from, to, anchor}` 分年龄段，脚本按镜头 `year` 自动选。**锚点必须逐字一致**，这是人物一致性的第一层。
+- `era_props`：按年代给环境物件，键是 `1970s` / `1980s` 这种；镜头没写 `props` 时自动补。
+- 镜头侧：`year` / `character` / `action` / `place` / `props` / `light` / `shot` / `micro_action` / `env_motion`。
+
+### 对口型与授权（交付校验用）
+
+- `scenes[].lipsync`：`{engine, src}`。`src` 存在时 `render.py` 优先用它。
+- `lipsync_enabled`：设为 `true` 后，`qc.py --deliver` 要求每个有对白的 clip 都有对口型文件。
+- `audio.bgm_license`：`{type, source, license, expires}`。`type` ∈ `generated` / `licensed` / `public-domain` / `cc0`；`placeholder` 视为未完成。
+- `allow_all_stills`：显式允许全静帧（默认不允许，交付模式会拦）。
+
+### 渲染与长片
+
+- `target_seconds`：目标时长；`qc.py` 超过 ±15% 会提示。
+- 分段渲染不在 json 里配，走命令行：`render.py project.json --segment-seconds 150`。
 
 ## 三、目录结构
 

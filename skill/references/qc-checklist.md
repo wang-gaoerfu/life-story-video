@@ -11,6 +11,15 @@
 - [ ] 音频峰值不超过 -0.5 dB，无削波
 - [ ] 字幕行数 ≤ 2，每行 ≤ 16 字
 
+## 交付模式额外硬校验（`qc.py --deliver`）
+
+- [ ] `audio.bgm_license.type` 已填（generated / licensed / public-domain / cc0），且 `source` 不为空
+- [ ] BGM 不是 `placeholder` 占位音轨
+- [ ] 开了 `lipsync_enabled` 时，每个有对白的 clip 都有 `lipsync.src` 且文件存在
+- [ ] 全片动态镜头数 > 0（除非显式 `allow_all_stills: true`）
+- [ ] 总时长与 `target_seconds` 偏差 ≤ 15%
+- [ ] 所有 `scenes[].character` 都能在 `characters[]` 里找到
+
 ## 人工检查（必须自己看一遍）
 
 - [ ] 第一秒是否有信息，三秒内是否抓人
@@ -22,6 +31,7 @@
 - [ ] 结尾献给句说完后是否有 1-2 秒留白（现场播放时给反应时间）
 - [ ] 音量：手机外放听一遍，BGM 不盖旁白
 - [ ] 竖版安全区：字幕没有被平台 UI 遮挡（底部留 250px 以上）
+- [ ] 长片分段时：段边界无跳变、BGM 不断
 
 ## 交付物
 
@@ -29,4 +39,5 @@
 - `output/字幕.srt`（可要可不要，便于二次修改）
 - `storyboard.md`（分镜表，客户可能想改）
 - `script.md`（节点卡脚本，复用价值最高）
-- 素材包目录（photos / images / audio / bgm）
+- `prompts/`（提示词清单，换风格时复用）
+- 素材包目录（photos / images / clips / audio / bgm）

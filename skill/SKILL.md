@@ -76,43 +76,71 @@ python scripts/render.py ./_demo/project.json --draft
 
 ### 4. 出画面
 
-- **photo**：先做统一处理——去污修复、比例裁成 9:16 安全区、必要时上色。用图像编辑能力，不要重绘人脸。
-- **gen**：按分镜的提示词模板生成静态帧，再按需用图生视频做 3-5 秒微动（呼吸、转头、风吹、镜头推移）。同一人物在不同镜头必须固定同一段外貌描述，只改场景和年龄。
-- **video**：直接用生成或已有的动态素材，注意时长要盖住旁白。
+先把提示词批量生成出来，不要一镜一镜手写：
 
+```bash
+python scripts/prompt_build.py <项目目录>/project.json
+```
+
+它按 `characters` 里的锚点 + `era_props` + `scenes` 的 year/action/place/light/shot 拼好 `prompts/sXX-image.txt` 与 `sXX-video.txt`。**人物锚点全片逐字一致靠这一步保证**，不要手改生成的提示词，改 `project.json` 再重跑。
+
+- **photo**：先做统一处理——去污修复、比例裁成 9:16 安全区、必要时上色。用图像编辑能力，不要重绘人脸。
+- **gen**：按 `prompts/sXX-image.txt` 生成静态帧。
 - **video**：用图生视频把情绪高点变成 5 秒真实微动（呼吸、点头、抬眼、雨丝、蒸汽、窗帘）。一次只给一个动作，必须写"保持外貌服装光线不变"。生成后放 `clips/s03.mp4`，`loop_mode` 用 `boomerang` 把 5 秒铺到台词长度。
 
-所有画面统一到画布尺寸（默认 1080×1920），命名 `images/s01.png`、`clips/s03.mp4`。动态镜头按秒计费，先跟用户确认条数与时长再生成。
+所有画面统一到画布尺寸（默认 1080×1920），命名 `images/s01.png`、`clips/s03.mp4`。
 
-### 5. 出声音
+**生成前必须先用 `estimate.py` 算钱并跟用户确认**（见下一条）。动态镜头按秒计费，先做 1 条验证风格，再批量。
+
+### 5. 算成本（动手烧钱之前）
+
+```bash
+python scripts/estimate.py <项目目录>/project.json
+python scripts/estimate.py <项目目录>/project.json --retry 2.0 --json
+```
+
+输出动态镜头条数与秒数、静帧张数、配音字数、估算成本与"成本×2/×3"的报价参考。把结果读给用户听，确认后再生成。`pricing.json` 的默认单价是占位示例，提醒用户换成自己账号的真实价格。
+
+### 6. 出声音
 
 - **旁白**：逐镜单独生成，每镜一个 wav，命名 `audio/s01.wav`，脚本按镜对齐。提示词要求"温暖克制、接近纪录片旁白、不要播音腔、句尾下沉"，并在末尾加 0.3 秒留白。
 - **对白**：每个角色一套音色，全片不许换。一句不超过 12 字，说人话，允许"嗯""知道了"这种半句。对白文件命名 `audio/s03_shifu.wav`，在 `project.json` 的 `dialogue` 里写清 `speaker` 与 `text`，字幕会自动带"师傅："前缀。
-- **BGM**：优先用项目 `bgm/` 里已授权的曲子；没有就用音频生成，只要器乐，不要人声。全片一个情绪基调，最多两个段落变化。
+- **BGM**：优先用项目 `bgm/` 里已授权的曲子；没有就用音频生成，只要器乐，不要人声。全片一个情绪基调，最多两个段落变化。**同时填 `audio.bgm_license`**（type/source/license/expires），交付模式会校验。
 - 旁白文字与字幕必须逐字一致，改一个字就重新生成。
 
-### 6. 合成
-
-先生成项目骨架，再渲染：
+### 7. 对口型（可选，只在有对白的动态镜头上）
 
 ```bash
-python scripts/init_project.py <项目目录> --title "小辉的一生"
+python scripts/lipsync.py <项目目录>/project.json --dry-run
+python scripts/lipsync.py <项目目录>/project.json --scene s03 --cmd "<你的对口型命令，用 {video} {audio} {out}>" --write
+```
+
+没有本地模型也能用：`--dry-run` 会准备好 `build/lip_s03.wav` 并打印手动路线（剪映/可灵等），导出到 `clips/s03_lip.mp4` 后 `--write` 写回即可。`render.py` 会自动优先用对口型视频。
+
+### 8. 合成
+
+```bash
+python scripts/init_project.py <项目目录> --title "小辉的一生"     # 新项目才需要
 python scripts/render.py <项目目录>/project.json
+python scripts/render.py <项目目录>/project.json --segment-seconds 150   # 3 分钟以上
 ```
 
 `render.py` 自动做：逐镜时长按旁白长度对齐、Ken Burns 运镜、字幕烧制、旁白拼接、BGM 压低混音、淡入淡出、输出 `output/成片.mp4` 和 `output/字幕.srt`。
 
+**3 分钟以上必须分段**（`--segment-seconds 120~150`），段内各自混音、BGM 用 `atrim` 偏移保持连续、段边界只留 0.001 秒假淡化，最后整体拼接。一次 40 镜不分段容易超时白跑。
+
 依赖：ffmpeg（脚本会自动查找 `imageio-ffmpeg` 自带的二进制）、中文字体（默认微软雅黑）。缺 ffmpeg 时先 `pip install imageio-ffmpeg`。
 
-### 7. 质检
+### 9. 质检
 
 ```bash
-python scripts/qc.py <项目目录>/project.json
+python scripts/qc.py <项目目录>/project.json            # 过程自查
+python scripts/qc.py <项目目录>/project.json --deliver  # 交付前，必须全绿
 ```
 
-按 `references/qc-checklist.md` 逐条过：总时长、每镜是否被旁白溢出、有无黑帧、有无静音段、字幕错字、音量峰值、人脸失真。**必须自己完整看一遍成片再交付**，脚本只能查机器能查的部分。
+按 `references/qc-checklist.md` 逐条过：总时长、旁白溢出、黑帧、静音段、字幕错字、音量峰值、人脸失真。`--deliver` 额外硬校验 BGM 授权、对口型缺失、全静帧、目标时长偏差。**必须自己完整看一遍成片再交付**，脚本只能查机器能查的部分。
 
-### 8. 交付
+### 10. 交付
 
 交付：成片 mp4、字幕 srt、分镜表、节点卡脚本、素材包目录。成片用 `present_files` 交付，不要用图片卡片。
 
@@ -120,15 +148,29 @@ python scripts/qc.py <项目目录>/project.json
 
 - 旁白中出现的事实必须来自用户提供的资料，不许编造年份、职务、亲历事件。
 - 已故亲人只能以照片、旧影像、画外音出现，不做拟真复活影像。
-- 使用他人照片、音乐前确认授权；商用交付必须换成已授权 BGM。
+- 使用他人照片、音乐前确认授权；商用交付必须换成已授权 BGM，并在 `audio.bgm_license` 登记。
 - 默认 9:16 竖版；仪式现场播放的大屏版本再出 16:9。
 - 单镜 6-12 秒为宜，超过 14 秒必须有运镜或画面变化，否则观众会划走。
+- **交付前必须跑 `qc.py --deliver` 并全绿**：授权、对口型、全静帧、目标时长四类硬校验。
+- **3 分钟以上必须分段渲染**（`--segment-seconds 120~150`），不要指望一次跑完 40 镜。
 
 ## 参考文件
 
-- `references/input-schema.md`：档案卡、节点表、project.json 字段规范
+- `references/input-schema.md`：档案卡、节点表、project.json 字段规范（含 characters / lipsync / bgm_license）
 - `references/story-craft.md`：节点卡公式、叙事模板、句式库、时长换算
 - `references/storyboard-and-prompts.md`：分镜表格式、图像/视频/配音提示词模板
 - `references/motion-and-dialogue.md`：动态镜头提示词公式、boomerang 循环、对白写法、音色表
-- `references/music-and-mix.md`：BGM 情绪选曲表与混音参数
-- `references/qc-checklist.md`：交付前检查清单
+- `references/music-and-mix.md`：BGM 情绪选曲表、混音参数、授权登记
+- `references/qc-checklist.md`：交付前检查清单（含交付模式硬校验）
+
+## 脚本
+
+| 脚本 | 作用 |
+|---|---|
+| `scripts/init_project.py` | 建项目骨架；`--demo` 生成占位素材，可零依赖自测 |
+| `scripts/prompt_build.py` | 按 characters/era_props/scenes 批量生成提示词，保证锚点逐字一致 |
+| `scripts/estimate.py` | 生成前的成本估算与报价参考 |
+| `scripts/lipsync.py` | 对白音轨抽取 + 外部对口型工具适配层 |
+| `scripts/render.py` | 合成出片；`--segment-seconds` 支持长片分段 |
+| `scripts/qc.py` | 质检；`--deliver` 为交付级硬校验 |
+| `scripts/doctor.py` | 环境自检（Python / ffmpeg / 字体 / 滤镜） |

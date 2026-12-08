@@ -1,0 +1,449 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""把 project.json 渲染成人物一生故事线短片。
+
+用法：
+    python render.py <project.json> [--draft] [--no-bgm]
+
+支持：
+    静态画面（photo/image）运镜、动态镜头（clip）回旋循环、
+    旁白（narration）、多角色对白（dialogue）逐句字幕、
+    BGM 混音、字幕烧制、SRT 导出。
+
+输出：
+    <项目>/output/<output_name>.mp4
+    <项目>/output/字幕.srt
+"""
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import wave
+from pathlib import Path
+
+WARN = []
+PUNCT = "，。、；：！？）】》”’"
+BREAK_AT = "，。、；：！？"
+FF = None
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def ffmpeg_exe():
+    cand = shutil.which("ffmpeg")
+    if cand:
+        return cand
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        sys.exit("找不到 ffmpeg：请先执行 pip install imageio-ffmpeg")
+
+
+def run(args, desc=""):
+    p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode != 0:
+        sys.stderr.write("\n[ffmpeg 失败] %s\n%s\n" % (desc, (p.stderr or "")[-3000:]))
+        raise SystemExit(1)
+    return p
+
+
+def esc(path):
+    return str(path).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+
+
+def media_duration(path):
+    try:
+        with wave.open(str(path), "rb") as w:
+            return w.getnframes() / float(w.getframerate())
+    except Exception:
+        out = run([FF, "-i", str(path)], "probe")
+        m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", out.stderr)
+        if not m:
+            return 0.0
+        return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+
+
+def wrap(text, max_chars, max_lines=2):
+    if not text:
+        return ""
+    lines = []
+    for raw in str(text).split("\n"):
+        raw = raw.strip()
+        if not raw:
+            continue
+        if len(raw) <= max_chars * 1.4:
+            lines.append(raw)
+            continue
+        buf, i, n = "", 0, len(raw)
+        while i < n:
+            buf += raw[i]
+            i += 1
+            if len(buf) >= max_chars:
+                while i < n and raw[i] in PUNCT:
+                    buf += raw[i]
+                    i += 1
+                lines.append(buf)
+                buf = ""
+            elif raw[i - 1] in BREAK_AT and len(buf) >= max_chars * 0.6 and i < n:
+                lines.append(buf)
+                buf = ""
+        if buf:
+            lines.append(buf)
+    if len(lines) > max_lines:
+        merged = "".join(lines[max_lines - 1:])
+        if len(merged) <= max_chars * 1.45:
+            lines = lines[: max_lines - 1] + [merged]
+    return "\n".join(lines)
+
+
+def motion_expr(motion, frames, amp=0.12):
+    n = max(frames, 2)
+    if motion == "zoom_in":
+        return "min(1+%s*on/%d,%.4f)" % (amp, n, 1 + amp), "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    if motion == "zoom_out":
+        return "max(%.4f-%s*on/%d,1)" % (1 + amp, amp, n), "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    if motion == "pan_left":
+        return "%.4f" % (1 + amp), "(iw-iw/zoom)*(1-on/%d)" % n, "ih/2-(ih/zoom/2)"
+    if motion == "pan_right":
+        return "%.4f" % (1 + amp), "(iw-iw/zoom)*(on/%d)" % n, "ih/2-(ih/zoom/2)"
+    if motion == "tilt_up":
+        return "%.4f" % (1 + amp), "iw/2-(iw/zoom/2)", "(ih-ih/zoom)*(1-on/%d)" % n
+    if motion == "tilt_down":
+        return "%.4f" % (1 + amp), "iw/2-(iw/zoom/2)", "(ih-ih/zoom)*(on/%d)" % n
+    return None, None, None
+
+
+def make_scrim(path, width, height, bottom_alpha=0.55):
+    try:
+        import numpy as np
+        from PIL import Image
+    except Exception:
+        return None
+    alpha = np.linspace(0, bottom_alpha, height)[:, None]
+    arr = np.zeros((height, width, 4), dtype=np.uint8)
+    arr[:, :, 3] = (alpha * 255).astype(np.uint8)
+    Image.fromarray(arr, "RGBA").save(path)
+    return path
+
+
+def make_boomerang(src, out):
+    run([FF, "-y", "-i", str(src), "-an", "-filter_complex",
+         "[0:v]split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1[v]", "-map", "[v]",
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+         "-pix_fmt", "yuv420p", str(out)], "boomerang %s" % Path(src).name)
+    return out
+
+
+def silence_wav(path, dur):
+    run([FF, "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+         "-t", "%.3f" % dur, "-c:a", "pcm_s16le", str(path)], "silence")
+    return path
+
+
+def fit_wav(src, path, dur, vol=1.0):
+    run([FF, "-y", "-i", str(src), "-af", "volume=%.2f,apad" % vol,
+         "-t", "%.3f" % dur, "-ar", "48000", "-ac", "2",
+         "-c:a", "pcm_s16le", str(path)], "fit %s" % Path(src).name)
+    return path
+
+
+def main():
+    global FF
+    ap = argparse.ArgumentParser()
+    ap.add_argument("project")
+    ap.add_argument("--draft", action="store_true")
+    ap.add_argument("--no-bgm", action="store_true")
+    args = ap.parse_args()
+
+    FF = ffmpeg_exe()
+    pj_path = Path(args.project).resolve()
+    root = pj_path.parent
+    pj = json.loads(pj_path.read_text(encoding="utf-8-sig"))
+
+    W = int(pj.get("canvas", {}).get("width", 1080))
+    H = int(pj.get("canvas", {}).get("height", 1920))
+    FPS = int(pj.get("canvas", {}).get("fps", 25))
+    if args.draft:
+        W, H = W // 2 // 2 * 2, H // 2 // 2 * 2
+
+    font_path = pj.get("font", {}).get("path") or "C:/Windows/Fonts/msyh.ttc"
+    if not Path(font_path).exists():
+        for cand in ["C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/simhei.ttf",
+                     "/System/Library/Fonts/PingFang.ttc",
+                     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"]:
+            if Path(cand).exists():
+                font_path = cand
+                break
+
+    sub = pj.get("subtitle", {})
+    sub_size = max(18, int(sub.get("size", 50) * (W / 1080.0)))
+    margin = int(sub.get("margin_bottom", 250) * (H / 1920.0))
+    max_chars = int(sub.get("max_chars", 15))
+    max_lines = int(sub.get("max_lines", 3))
+    border = int(sub.get("border", 3))
+
+    aud = pj.get("audio", {})
+    gap = float(aud.get("gap", 0.55))
+    line_gap = float(aud.get("line_gap", 0.45))
+    bgm_rel = aud.get("bgm")
+    bgm = (root / bgm_rel) if bgm_rel else None
+    bgm_vol = float(aud.get("bgm_volume", 0.18))
+    narr_vol = float(aud.get("narration_volume", 1.0))
+    fade_in = float(aud.get("fade_in", 1.2))
+    fade_out = float(aud.get("fade_out", 2.2))
+    narr_delay = float(aud.get("narration_delay", 0.3))
+
+    scenes = pj.get("scenes", [])
+    if not scenes:
+        sys.exit("project.json 里没有 scenes")
+
+    build = root / "build"
+    if build.exists():
+        shutil.rmtree(build, ignore_errors=True)
+    for d in ["v", "a", "t", "c"]:
+        (build / d).mkdir(parents=True, exist_ok=True)
+    out_dir = root / "output"
+    out_dir.mkdir(exist_ok=True)
+
+    # ---------- 1. 排时间轴 ----------
+    plan = []
+    for idx, sc in enumerate(scenes, 1):
+        sid = sc.get("id") or "s%02d" % idx
+        events = []
+        cursor = narr_delay
+        notes = []
+
+        nar = sc.get("narration")
+        if nar:
+            p = root / nar
+            if p.exists() and p.stat().st_size > 1024:
+                d = media_duration(p)
+                events.append((cursor, d, sc.get("subtitle") or "", p))
+                cursor += d + line_gap
+            else:
+                notes.append("旁白缺失 %s" % nar)
+
+        for line in sc.get("dialogue", []) or []:
+            p = root / line.get("src", "")
+            if not p.exists() or p.stat().st_size <= 1024:
+                notes.append("对白缺失 %s" % line.get("src"))
+                continue
+            d = media_duration(p)
+            txt = line.get("text") or ""
+            spk = line.get("speaker") or ""
+            text = ("%s：%s" % (spk, txt)) if spk else txt
+            events.append((cursor, d, text, p))
+            cursor += d + float(line.get("gap", line_gap))
+
+        dur = sc.get("duration")
+        if dur is None:
+            dur = cursor + 0.35 if events else 4.0
+        dur = float(dur)
+        need = cursor + 0.15 if events else 0
+        if need > dur + 0.01:
+            notes.append("音轨比镜头长 %.2fs，已自动延长" % (need - dur))
+            dur = need
+        dur = max(dur, 3.0)
+        for n in notes:
+            WARN.append("%s %s" % (sid, n))
+        plan.append({"id": sid, "scene": sc, "dur": round(dur, 2),
+                     "frames": max(2, int(round(dur * FPS))), "events": events})
+        log("  %-4s %-6s %5.2fs  轨道 %d" % (sid, sc.get("type", "image"), dur, len(events)))
+
+    total = sum(p["dur"] for p in plan)
+    log("总时长 %.2f 秒，%d 镜" % (total, len(plan)))
+
+    # ---------- 2. 逐镜画面 ----------
+    def text_clip(name, text, size, color, borderw, y_expr=None, enable=None):
+        tf = build / "t" / ("%s.txt" % name)
+        tf.write_text(text, encoding="utf-8")
+        opt = ("drawtext=fontfile='%s':textfile='%s':fontsize=%d:fontcolor=%s"
+               ":borderw=%d:bordercolor=black@0.85:line_spacing=%d"
+               ":shadowcolor=black@0.45:shadowx=0:shadowy=2"
+               ":x=max(28\\,(w-text_w)/2):y=%s"
+               % (esc(font_path), esc(tf), size, color, borderw, int(size * 0.35),
+                  y_expr or "h-text_h-%d" % margin))
+        if enable:
+            opt += ":enable='between(t,%.2f,%.2f)'" % enable
+        return opt
+
+    for i, p in enumerate(plan):
+        sc = p["scene"]
+        sid, dur, frames = p["id"], p["dur"], p["frames"]
+        typ = sc.get("type", "image")
+        out = build / "v" / ("%02d.mp4" % i)
+        vfade = ("fade=t=in:st=0:d=0.3,fade=t=out:st=%.2f:d=0.3" % max(0.0, dur - 0.3)
+                 if sc.get("transition", "fade") != "none" else "null")
+        subs = [(s, min(s + d, dur - 0.05), wrap(t, max_chars, max_lines))
+                for (s, d, t, _) in p["events"] if t]
+
+        if typ in ("title", "endcard"):
+            title = sc.get("card_title") or pj.get("title", "")
+            subc = sc.get("card_sub") or ""
+            bg_src = sc.get("src")
+            if typ == "endcard" and bg_src and (root / bg_src).exists():
+                chain = ("[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,"
+                         "eq=brightness=-0.12:saturation=0.78,boxblur=2:1" % (W, H, W, H))
+                inputs = ["-loop", "1", "-framerate", str(FPS), "-t", "%.2f" % dur,
+                          "-i", str(root / bg_src)]
+            else:
+                chain = "color=c=0x14100C:s=%dx%d:r=%d:d=%.2f" % (W, H, FPS, dur)
+                inputs = []
+            fc = chain + ","
+            if typ == "title":
+                fc += text_clip(sid + "_t", title, int(84 * W / 1080), "0xF2E6D2", 0, "(h-text_h)/2-90") + ","
+                if subc:
+                    fc += text_clip(sid + "_s", subc, int(34 * W / 1080), "0xE3D3B4", 0, "(h)/2+50") + ","
+            else:
+                fc += text_clip(sid + "_t", title, int(70 * W / 1080), "0xF6EBD8", 2, "(h-text_h)/2-40") + ","
+                if subc:
+                    fc += text_clip(sid + "_s", subc, int(32 * W / 1080), "0xEEDFC2", 0, "(h)/2+80") + ","
+            fc += vfade
+            run([FF, "-y"] + inputs + ["-filter_complex", fc, "-t", "%.2f" % dur,
+                                       "-r", str(FPS), "-c:v", "libx264", "-preset",
+                                       "veryfast" if args.draft else "medium",
+                                       "-crf", "28" if args.draft else "20",
+                                       "-pix_fmt", "yuv420p", "-an", str(out)], "scene %s" % sid)
+            continue
+
+        src = root / (sc.get("src") or "")
+        if not src.exists():
+            WARN.append("%s 画面缺失：%s" % (sid, sc.get("src")))
+            src = None
+
+        scrim_h = int(H * 0.32)
+        scrim = make_scrim(build / ("scrim_%dx%d.png" % (W, scrim_h)), W, scrim_h) if subs else None
+
+        if typ == "clip" and src:
+            use = src
+            if sc.get("loop_mode", "boomerang") == "boomerang":
+                use = build / "c" / ("%s_boom.mp4" % sid)
+                make_boomerang(src, use)
+            inputs = ["-stream_loop", "-1", "-i", str(use)]
+            base = ("[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+                    "setsar=1,fps=%d[bg]" % (W, H, W, H, FPS))
+        elif src:
+            inputs = ["-loop", "1", "-framerate", str(FPS), "-t", "%.2f" % dur, "-i", str(src)]
+            big_w, big_h = int(W * 1.6) // 2 * 2, int(H * 1.6) // 2 * 2
+            base = ("[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1"
+                    % (big_w, big_h, big_w, big_h))
+            z, x, y = motion_expr(sc.get("motion", "zoom_in"), frames, float(sc.get("amp", 0.12)))
+            if z:
+                base += ",zoompan=z='%s':x='%s':y='%s':d=1:s=%dx%d:fps=%d[bg]" % (z, x, y, W, H, FPS)
+            else:
+                base += ",scale=%d:%d[bg]" % (W, H)
+        else:
+            inputs = []
+            base = "color=c=0x1B1712:s=%dx%d:r=%d:d=%.2f[bg]" % (W, H, FPS, dur)
+
+        if scrim:
+            inputs += ["-i", str(scrim)]
+            fc = base + ";[bg][1:v]overlay=0:%d:format=auto" % (H - scrim_h)
+        else:
+            fc = base
+
+        for k, (t0, t1, txt) in enumerate(subs):
+            fc += "," + text_clip("%s_%d" % (sid, k), txt, sub_size, "white", border,
+                                  enable=(t0, t1))
+        fc += "," + vfade
+
+        run([FF, "-y"] + inputs + ["-filter_complex", fc, "-t", "%.2f" % dur,
+                                   "-r", str(FPS), "-c:v", "libx264", "-preset",
+                                   "veryfast" if args.draft else "medium",
+                                   "-crf", "28" if args.draft else "20",
+                                   "-pix_fmt", "yuv420p", "-an", str(out)], "scene %s" % sid)
+        log("  渲染 %s 完成" % sid)
+
+    # ---------- 3. 逐镜音轨 ----------
+    a_list = build / "a" / "list.txt"
+    with open(a_list, "w", encoding="utf-8") as f:
+        for i, p in enumerate(plan):
+            outa = build / "a" / ("%02d.wav" % i)
+            pieces, cursor = [], 0.0
+            if p["events"]:
+                for j, (st, d, txt, wav) in enumerate(p["events"]):
+                    if st > cursor + 0.01:
+                        pieces.append(silence_wav(build / "a" / ("%02d_%02d_g.wav" % (i, j)), st - cursor))
+                        cursor = st
+                    pieces.append(fit_wav(wav, build / "a" / ("%02d_%02d_l.wav" % (i, j)), d, narr_vol))
+                    cursor += d
+                if p["dur"] > cursor + 0.01:
+                    pieces.append(silence_wav(build / "a" / ("%02d_tail.wav" % i), p["dur"] - cursor))
+            else:
+                pieces.append(silence_wav(build / "a" / ("%02d_sil.wav" % i), p["dur"]))
+            lst = build / "a" / ("%02d_list.txt" % i)
+            with open(lst, "w", encoding="utf-8") as lf:
+                for pc in pieces:
+                    lf.write("file '%s'\n" % str(pc).replace("\\", "/"))
+            run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(lst),
+                 "-c:a", "pcm_s16le", str(outa)], "audio %s" % p["id"])
+            f.write("file '%s'\n" % str(outa).replace("\\", "/"))
+
+    # ---------- 4. 拼接 ----------
+    v_list = build / "vlist.txt"
+    with open(v_list, "w", encoding="utf-8") as f:
+        for i in range(len(plan)):
+            f.write("file '%s'\n" % str(build / "v" / ("%02d.mp4" % i)).replace("\\", "/"))
+    video_silent = build / "video_silent.mp4"
+    run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(v_list), "-c", "copy", str(video_silent)],
+        "concat video")
+    narration = build / "narration.wav"
+    run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(a_list), "-c", "copy", str(narration)],
+        "concat audio")
+
+    # ---------- 5. 混音 ----------
+    mix = build / "mix.wav"
+    use_bgm = bgm and bgm.exists() and not args.no_bgm
+    if bgm and not bgm.exists():
+        WARN.append("BGM 缺失 %s，已跳过" % bgm)
+    if use_bgm:
+        fo_st = max(0.0, total - fade_out)
+        fc = ("[1:a]volume=%.3f,afade=t=in:st=0:d=%.2f,afade=t=out:st=%.2f:d=%.2f[b];"
+              "[0:a][b]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[a]"
+              % (bgm_vol, fade_in, fo_st, fade_out))
+        run([FF, "-y", "-i", str(narration), "-stream_loop", "-1", "-i", str(bgm),
+             "-filter_complex", fc, "-map", "[a]", "-t", "%.2f" % total,
+             "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(mix)], "mix bgm")
+    else:
+        run([FF, "-y", "-i", str(narration), "-af", "alimiter=limit=0.95",
+             "-t", "%.2f" % total, "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(mix)],
+            "mix plain")
+
+    # ---------- 6. 输出 ----------
+    name = pj.get("output_name") or pj.get("title") or "life_story"
+    name = re.sub(r"[\\/:*?\"<>|]", "_", name)
+    final = out_dir / ("%s.mp4" % name)
+    run([FF, "-y", "-i", str(video_silent), "-i", str(mix), "-c:v", "copy",
+         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(final)], "mux")
+
+    # ---------- 7. 字幕 ----------
+    def ts(t):
+        h = int(t // 3600); m = int(t % 3600 // 60); s = t % 60
+        return "%02d:%02d:%06.3f" % (h, m, s)
+
+    lines, cursor, n = [], 0.0, 0
+    for p in plan:
+        for (st, d, txt, _) in p["events"]:
+            t = wrap(txt, max_chars, max_lines)
+            if not t:
+                continue
+            n += 1
+            lines.append("%d\n%s --> %s\n%s\n" % (n, ts(cursor + st), ts(cursor + st + d), t))
+        cursor += p["dur"]
+    (out_dir / "字幕.srt").write_text("\n".join(lines), encoding="utf-8")
+
+    log("\n成片：%s" % final)
+    log("时长：%.2f 秒  分辨率：%dx%d" % (total, W, H))
+    if WARN:
+        log("\n提醒：")
+        for w in WARN:
+            log("  - " + w)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,127 @@
+{
+  "title": "小辉的一生",
+  "output_name": "小辉的一生_60s",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 25
+  },
+  "font": {
+    "path": "C:/Windows/Fonts/msyh.ttc"
+  },
+  "subtitle": {
+    "size": 48,
+    "margin_bottom": 300,
+    "max_chars": 15,
+    "max_lines": 3,
+    "border": 3
+  },
+  "audio": {
+    "bgm": "bgm/main.wav",
+    "bgm_volume": 0.16,
+    "narration_volume": 1.0,
+    "gap": 0.6,
+    "fade_in": 1.5,
+    "fade_out": 2.5,
+    "narration_delay": 0.45
+  },
+  "scenes": [
+    {
+      "id": "s01",
+      "type": "title",
+      "card_title": "小辉的一生",
+      "card_sub": "1982 — 2026 · 铁路四十四年",
+      "duration": 4.0
+    },
+    {
+      "id": "s02",
+      "type": "photo",
+      "src": "images/s02.png",
+      "motion": "zoom_in",
+      "narration": "audio/s02.wav",
+      "subtitle": "十二岁那年，他妈妈走了。\n放学回家，他还是会顺口喊一声妈，\n喊完才想起，屋里没人应。",
+      "note": "12岁 丧母"
+    },
+    {
+      "id": "s03",
+      "type": "clip",
+      "src": "clips/s03.mp4",
+      "loop_mode": "boomerang",
+      "narration": "audio/s03_nar.wav",
+      "subtitle": "十六岁，他跟着师傅上了站台。",
+      "dialogue": [
+        {
+          "src": "audio/s03_shifu.wav",
+          "speaker": "师傅",
+          "text": "站近点，看仔细了。没看清就问，别靠猜。"
+        },
+        {
+          "src": "audio/s03_shaonian.wav",
+          "speaker": "少年",
+          "text": "知道了，师傅。"
+        }
+      ],
+      "note": "16岁 学徒（动态镜头+对白）"
+    },
+    {
+      "id": "s04",
+      "type": "photo",
+      "src": "images/s04.png",
+      "motion": "zoom_in",
+      "narration": "audio/s04.wav",
+      "subtitle": "一九八二年十月，他穿上铁路制服。\n这一干，就是四十四年。",
+      "note": "1982 上岗"
+    },
+    {
+      "id": "s05",
+      "type": "photo",
+      "src": "images/s05.png",
+      "motion": "pan_left",
+      "narration": "audio/s05.wav",
+      "subtitle": "二十九岁，兜里只有几百块，\n他想买一套七千块的房。\n站到人家门口，才知道借钱两个字有多难开口。",
+      "note": "29岁 借钱买房"
+    },
+    {
+      "id": "s06",
+      "type": "photo",
+      "src": "images/s06.png",
+      "motion": "zoom_in",
+      "narration": "audio/s06_nar.wav",
+      "subtitle": "中年那年，职务调整，他回家一句话不说。",
+      "dialogue": [
+        {
+          "src": "audio/s06_qizi.wav",
+          "speaker": "妻子",
+          "text": "先吃饭吧，明天不还得上班。"
+        }
+      ],
+      "note": "中年 起伏（对白）"
+    },
+    {
+      "id": "s07",
+      "type": "photo",
+      "src": "images/s07.png",
+      "motion": "zoom_in",
+      "narration": "audio/s07.wav",
+      "subtitle": "儿子考上军校那天，\n他把通知书看了一遍又一遍。",
+      "note": "高光"
+    },
+    {
+      "id": "s08",
+      "type": "photo",
+      "src": "images/s08.png",
+      "motion": "zoom_out",
+      "narration": "audio/s08.wav",
+      "subtitle": "退休这天，他住进了当年不敢想的大房子。\n满屋的阳光，亮堂堂的。",
+      "note": "退休 今昔对照"
+    },
+    {
+      "id": "s09",
+      "type": "endcard",
+      "src": "images/s08.png",
+      "card_title": "小辉，退休快乐",
+      "card_sub": "四十四年，辛苦了。",
+      "duration": 5.0
+    }
+  ]
+}

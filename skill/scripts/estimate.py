@@ -28,10 +28,18 @@ DEFAULT_PRICING = {
     "lipsync": {"model": "wav2lip", "per_second": 0.05, "unit": "秒"},
 }
 
+# 约定：把 data/pricing.example.json 复制成 data/pricing.json 并改成真实单价，脚本会自动用它
+AUTO_PRICING = Path(__file__).resolve().parent.parent / "data" / "pricing.json"
+
 
 def load_pricing(path):
     if not path:
-        return DEFAULT_PRICING
+        if AUTO_PRICING.exists():
+            path = AUTO_PRICING
+            print("用 data/pricing.json 里的单价")
+        else:
+            print("没找到 data/pricing.json，用默认占位单价（把 data/pricing.example.json 复制成 pricing.json 再改）")
+            return DEFAULT_PRICING
     p = Path(path)
     if not p.exists():
         print("找不到 pricing 文件：%s，改用默认占位单价" % p)

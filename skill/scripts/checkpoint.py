@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""确认闸门：故事线 / 分镜图 / 分镜片段，三道关一关不过就不许往下走。
+"""确认闸门：简报 / 故事线 / 分镜图 / 分镜片段，四道关一关不过就不许往下走。
 
 用法：
     python checkpoint.py <project.json>                  # 看状态
@@ -23,7 +23,7 @@ from datetime import datetime
 from pathlib import Path
 
 GATES = [
-    ("brief", "创作简报（风格/结构/色彩/音乐）", "素材盘点 + 七件事谈清楚：基调、结构、视角、色彩、音乐、节奏、母题"),
+    ("brief", "创作简报（风格/结构/色彩/音乐）", "素材盘点 + 十一件事谈清楚：场合、基调、结构、视角、色彩、音乐、节奏、母题、气质、地域、性格"),
     ("story", "故事线与分镜脚本", "看完故事线、时间点、每镜画面和台词，确认事实与情绪走向"),
     ("images", "全部分镜图", "所有照片/生成图就位，看拼图确认人物、年代、构图都对了"),
     ("clips", "分镜片段", "逐段出片后逐个看，每条都满意（不满意就只重出那条）"),
@@ -97,7 +97,7 @@ def main():
             label = dict((k, n) for k, n, _ in GATES)[nxt]
             print("\n下一步：先确认「%s」，然后 --pass %s" % (label, nxt))
         else:
-            print("\n三道闸门都通过了，可以出成片。")
+            print("\n四道闸门都通过了，可以出成片。")
         for k, name, how in GATES:
             if status_of(pj, k) != "passed":
                 print("  · %s：%s" % (name, how))

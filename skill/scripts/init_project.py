@@ -65,7 +65,8 @@ TEMPLATE = {
             "place": "北方小院门口",
             "light": "傍晚侧逆光，尘埃在光里浮动",
             "shot": "中远景",
-            "src": "photos/示例.jpg",
+            "src": "",
+            "todo": "把一张照片放进 photos/，把文件名写进 src（比例不对先跑 photo_prep.py --fit，再用 photos/ready/ 里的版本）",
             "motion": "zoom_in",
             "narration": "audio/s02.wav",
             "subtitle": "第一句旁白",
@@ -209,7 +210,7 @@ def main():
     args = ap.parse_args()
 
     root = Path(args.project).resolve()
-    for d in ["photos", "images", "clips", "audio", "bgm", "build", "output"]:
+    for d in ["photos", "images", "clips", "audio", "bgm", "build", "renders", "output"]:
         (root / d).mkdir(parents=True, exist_ok=True)
 
     pj = json.loads(json.dumps(DEMO if args.demo else TEMPLATE))

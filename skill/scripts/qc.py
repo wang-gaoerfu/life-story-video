@@ -234,6 +234,15 @@ def main():
         WARN.append("BGM 授权类型不常见：%s（可用 generated / licensed / public-domain / cc0）" % lic_type)
     if lic_type in ("generated", "licensed", "public-domain", "cc0") and not (lic.get("source") or "").strip():
         (BAD if args.deliver else WARN).append("BGM 授权缺少来源（audio.bgm_license.source）")
+    exp = (lic.get("expires") or "").strip()
+    if exp:
+        try:
+            from datetime import date, datetime as _dt
+            d = _dt.strptime(exp, "%Y-%m-%d").date()
+            if d < date.today():
+                (BAD if args.deliver else WARN).append("BGM 授权已过期（%s），交付前必须续期或换曲" % exp)
+        except ValueError:
+            WARN.append("BGM 授权到期日写法看不懂：%s（应为 YYYY-MM-DD）" % exp)
 
     if n_clip_plan or lip_ok or lip_missing:
         print("动态镜头：计划 %d 条；对口型：完成 %d，缺 %d" % (n_clip_plan, lip_ok, lip_missing))

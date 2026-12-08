@@ -95,7 +95,7 @@ python scripts/checkpoint.py <项目目录>/project.json --reset images
 ```bash
 python scripts/photo_prep.py <项目目录>                 # 体检报告 photos/照片体检.md
 python scripts/photo_prep.py <项目目录> --sheet         # 拼联系表，给客户确认哪张要换
-python scripts/photo_prep.py <项目目录> --fit           # 出 9:16 安全区版到 photos/ready/
+python scripts/photo_prep.py <项目目录> --fit --apply   # 出 9:16 安全区版到 photos/ready/，并写回 scenes[].src
 python scripts/photo_prep.py <项目目录> --fit --aspect 16:9   # 现场大屏版
 ```
 
@@ -106,7 +106,7 @@ python scripts/photo_prep.py <项目目录> --fit --aspect 16:9   # 现场大屏
 **这一步不能跳。** 素材不同，色彩、运镜、配乐、旁白口吻都必须不同；否则所有人的一生都长一个样。
 
 ```bash
-python scripts/brief.py <项目目录> --init     # 读素材，生成 brief.md（九件事 + 3 个候选配方 + 时代词加权）
+python scripts/brief.py <项目目录> --init     # 读素材，生成 brief.md（十一件事 + 3 个候选配方 + 时代词加权）
 python scripts/brief.py --list               # 看全部配方（40 套 + 10 组配色）
 ```
 
@@ -163,7 +163,7 @@ python scripts/brief.py <项目目录> --check    # 复查
 
 同时生成 `project.json`（结构见 `references/input-schema.md`），这是合成脚本唯一认的输入。
 
-**闸门 1（story）**：故事线与分镜脚本一起给客户过一遍——时间点、人物称呼、有没有编造、每镜是否说得清、情绪有没有"顶"。给的是 Markdown 分镜表，不是 JSON。通过后：
+**闸门 `story`**：故事线与分镜脚本一起给客户过一遍——时间点、人物称呼、有没有编造、每镜是否说得清、情绪有没有"顶"。给的是 Markdown 分镜表，不是 JSON。通过后：
 
 ```bash
 python scripts/checkpoint.py <项目目录>/project.json --pass story --note "<客户确认的要点>"
@@ -175,7 +175,7 @@ python scripts/checkpoint.py <项目目录>/project.json --pass story --note "<�
 python scripts/prompt_build.py <项目目录>/project.json
 ```
 
-自然语言成句，顺序固定：**人物锚点 → 动作 → 环境 → 年代 → 光线 → 景别 → 影调 → 人物气质 → 负面约束**。人物锚点全片逐字一致靠这一步保证；不要手改生成的提示词，改 `project.json` 再重跑。视频提示词额外包含"首帧保持不变 + 镜头运动 + 微动作 + 尾部质感"，超过 500 字符会提醒你拆。
+自然语言成句，顺序固定：**人物锚点 → 动作 → 环境 → 地域 → 年代 → 光线 → 景别 → 影调 → 人物气质 → 性格动作 → 负面约束**。人物锚点全片逐字一致靠这一步保证；不要手改生成的提示词，改 `project.json` 再重跑。视频提示词额外包含"首帧保持不变 + 镜头运动 + 微动作 + 尾部质感"，超过 500 字符会提醒你拆。
 
 ### 7. 出画面（需要 story 已过）
 
@@ -187,7 +187,7 @@ python scripts/prompt_build.py <项目目录>/project.json
 
 **生成前必须先用 `estimate.py` 算钱并跟用户确认**。动态镜头按秒计费，先做 1 条验证风格，再批量。
 
-**闸门 2（images）**：所有分镜图出完，**拼成一张图一次看全**（不要一张张发，拼图才看得出节奏），检查人物是否同一人、年代是否正确、构图留白、有没有崩手崩脸。不合格只重生成那一张。
+**闸门 `images`**：所有分镜图出完，**拼成一张图一次看全**（不要一张张发，拼图才看得出节奏），检查人物是否同一人、年代是否正确、构图留白、有没有崩手崩脸。不合格只重生成那一张。
 
 ```bash
 python scripts/checkpoint.py <项目目录>/project.json --pass images
@@ -200,7 +200,7 @@ python scripts/estimate.py <项目目录>/project.json
 python scripts/estimate.py <项目目录>/project.json --retry 2.0 --json
 ```
 
-输出动态镜头条数与秒数、静帧张数、配音字数、估算成本与"成本×2/×3"的报价参考。把结果读给用户听，确认后再生成。`pricing.json` 的默认单价是占位示例，提醒用户换成自己账号的真实价格。
+输出动态镜头条数与秒数、静帧张数、配音字数、估算成本与"成本×2/×3"的报价参考。把结果读给用户听，确认后再生成。单价默认是占位示例；把 `data/pricing.example.json` 复制成 `data/pricing.json` 改成真实价格，脚本会自动用它。
 
 ### 9. 出声音
 
@@ -234,7 +234,7 @@ python scripts/make_clips.py <项目目录>/project.json --merge       # 合成�
 
 `--merge` 会自动把该镜的 `loop_mode` 改成 `none`（真实片段不倒放），拼出来比镜头短会提示定格补足。
 
-**闸门 3（clips）**：逐条看——人动得像人吗、首尾接得上吗、有没有崩手崩脸。不合格只 `--reject` 那一段，其它段不动。
+**闸门 `clips`**：逐条看——人动得像人吗、首尾接得上吗、有没有崩手崩脸。不合格只 `--reject` 那一段，其它段不动。
 
 ```bash
 python scripts/checkpoint.py <项目目录>/project.json --pass clips
@@ -263,7 +263,7 @@ python scripts/qc.py <项目目录>/project.json --review          # 出 output/
 python scripts/qc.py <项目目录>/project.json --deliver         # 交付前，必须全绿
 ```
 
-除了时长/黑帧/静音/峰值，v1.5 还会查：年份是否递增、年龄与出生年是否自洽、母题在分镜里出现了几个、连续 3 镜同运镜、单独改风格的镜头是否过多、退休/追思片有没有结尾卡、闸门是否全过。按 `references/qc-checklist.md` 逐条过。**必须自己完整看一遍成片再交付**，脚本只能查机器能查的部分。
+除了时长/黑帧/静音/峰值，还会查：年份是否递增、年龄与出生年是否自洽、母题在分镜里出现了几个、连续 3 镜同运镜、单独改风格的镜头是否过多、退休/追思片有没有结尾卡、闸门是否全过。按 `references/qc-checklist.md` 逐条过。**必须自己完整看一遍成片再交付**，脚本只能查机器能查的部分。
 
 ### 14. 交付
 
@@ -301,7 +301,7 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 - `references/storyboard-and-prompts.md`：分镜表格式、图像/视频/配音提示词模板与官方出处
 - `references/motion-and-dialogue.md`：动态镜头提示词公式、loop_mode 选择、对白写法、音色表
 - `references/music-and-mix.md`：BGM 情绪选曲表、混音参数、授权登记
-- `references/style-recipes.md`：40 套风格配方（含混搭/覆盖/custom）、时代烙印表、叙事结构选型、母题与音乐定法、方法论出处
+- `references/style-recipes.md`：40 套风格配方（含混搭/覆盖/custom）、地域与性格修饰层、时代烙印表、叙事结构选型、母题与音乐定法、方法论出处
 - `references/qc-checklist.md`：交付前检查清单（含退休场景专项与叙事一致性）
 
 ## 脚本
@@ -310,7 +310,7 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 |---|---|
 | `scripts/init_project.py` | 建项目骨架；`--demo` 生成占位素材，可零依赖自测 |
 | `scripts/photo_prep.py` | 照片体检、联系表、9:16 / 16:9 安全区批处理 |
-| `scripts/brief.py` | 创作简报：匹配配方、九件事清单、锁定 style/narrative、自动过 brief 闸门 |
+| `scripts/brief.py` | 创作简报：匹配配方、十一件事清单、锁定 style/narrative、自动过 brief 闸门 |
 | `scripts/prompt_build.py` | 按 characters/era_props/scenes 批量生成自然语言提示词，保证锚点逐字一致 |
 | `scripts/estimate.py` | 生成前的成本估算与报价参考 |
 | `scripts/lipsync.py` | 对白音轨抽取 + 外部对口型工具适配层 |

@@ -7,9 +7,7 @@
 
 **主要做退休**：荣休仪式、退休家宴、寿宴、金婚、追思、家族留存。中国有几亿退休人群，子女想给父母做条片子，却常说不清他们具体干了什么——这套流程就是为这种条件设计的。
 
-![示例预览](examples/preview/preview-grid.png)
-
-<sub>上：项目封面（生成图，无真人）。下：示例样片的镜头拼图，人物为 AI 生成的示意画面。</sub>
+<sub>封面为项目自制生成图（静物，无真人）。仓库不收录任何参考片、他人作品或客户素材的截图。</sub>
 
 一套可被 AI Agent 直接调用的技能包（Skill），也是一套能独立运行的本地渲染管线。核心不是"生成视频"，而是**先把人的一辈子讲清楚，再让画面服从故事**。
 
@@ -45,7 +43,7 @@
 
 | 做纪念片常见的坑 | 这里的做法 | 命令 |
 |---|---|---|
-| 老照片斜拍、偏暗、4:3 裁成 9:16 把人切掉 | `photo_prep.py`：体检报告 + 联系表 + 安全区批处理（整图放进去、背景虚化，不裁人脸） | `python skill/scripts/photo_prep.py ./项目 --fit` |
+| 老照片斜拍、偏暗、4:3 裁成 9:16 把人切掉 | `photo_prep.py`：体检报告 + 联系表 + 安全区批处理（整图放进去、背景虚化，不裁人脸） | `python skill/scripts/photo_prep.py ./项目 --fit --apply` |
 | 所有片子都是暖褐+钢琴+缓推，一眼 AI 味 | 40 套风格配方 × 8 个地域 × 7 种性格：基调/结构/色彩/音乐/母题逐项谈定，写进 `style` 驱动提示词与画面 | `python skill/scripts/brief.py ./项目 --init` |
 | 一把梭到底，客户说"第三段不对"要全片重来 | `checkpoint.py`：简报 / 故事线 / 分镜图 / 片段四道闸门，不过不许往下走 | `python skill/scripts/checkpoint.py ./项目/project.json` |
 | 一个 10 秒镜头崩了，整条作废 | `make_clips.py`：按 5-10 秒切段，逐段验收，坏的只重出那一段 | `python skill/scripts/make_clips.py ./项目/project.json --plan 5` |
@@ -214,7 +212,8 @@ life-story-video/
 │   │   └── qc-checklist.md            # 交付前检查清单
 │   ├── data/
 │   │   ├── style-presets.json         # 40 套风格配方 + 10 组配色
-│   │   └── modifiers.json             # 8 个地域 + 7 种性格修饰层
+│   │   ├── modifiers.json             # 8 个地域 + 7 种性格修饰层
+│   │   └── pricing.example.json       # 单价模板，复制成 pricing.json 后改真实价格
 │   └── scripts/
 │       ├── init_project.py            # 建项目骨架（--demo 可零依赖自测）
 │       ├── photo_prep.py              # 照片体检、联系表、安全区批处理
@@ -231,7 +230,7 @@ life-story-video/
 ├── docs/                              # 方法论，从 0 到 1 的完整教程
 ├── examples/
 │   ├── 示例-小辉的一生/                 # archive / script / storyboard / project.json
-│   └── preview/preview-grid.png       # 样片镜头拼图
+│   └── preview/banner.png             # 项目封面（自制生成图）
 ```
 
 ---

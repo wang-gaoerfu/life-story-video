@@ -12,8 +12,11 @@ clips/
 audio/
 bgm/
 photos/
-jianying_draft/
 prompts/
+renders/
+build/
+jianying_draft/
+_demo*/
 
 # 系统
 .DS_Store

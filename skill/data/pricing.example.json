@@ -1,0 +1,25 @@
+{
+  "_note": "复制成 data/pricing.json 后改成你账号的真实单价。这里的数字只是示例，不是任何平台的报价。",
+  "currency": "CNY",
+  "image": {
+    "model": "image-gen",
+    "per_image": 0.30,
+    "unit": "张"
+  },
+  "video": {
+    "model": "image-to-video",
+    "per_second": 0.60,
+    "per_second_draft": 0.20,
+    "unit": "秒"
+  },
+  "tts": {
+    "model": "tts",
+    "per_1k_chars": 0.30,
+    "unit": "千字"
+  },
+  "lipsync": {
+    "model": "lipsync",
+    "per_second": 0.05,
+    "unit": "秒"
+  }
+}

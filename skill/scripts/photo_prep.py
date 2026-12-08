@@ -139,6 +139,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("project_dir")
     ap.add_argument("--fit", action="store_true", help="输出安全区版本到 photos/ready/")
+    ap.add_argument("--apply", action="store_true",
+                    help="把 photos/ready/ 的路径写回 project.json 的 scenes[].src（需同时 --fit）")
     ap.add_argument("--sheet", action="store_true", help="拼联系表给客户确认")
     ap.add_argument("--aspect", default="9:16", help="9:16 或 16:9")
     ap.add_argument("--size", default="", help="输出尺寸，如 1080x1920；默认按 aspect")
@@ -209,6 +211,28 @@ def main():
             fit_one(r["path"], rd / (Path(r["file"]).stem + ".jpg"), W, H)
             n += 1
         print("安全区版本：%d 张 → %s" % (n, rd))
+
+        if args.apply:
+            if not pw.exists():
+                print("没有 project.json，跳过 --apply")
+            else:
+                pj2 = json.loads(pw.read_text(encoding="utf-8-sig"))
+                hit, miss = 0, []
+                for sc in pj2.get("scenes") or []:
+                    src = (sc.get("src") or "").strip()
+                    if not src:
+                        continue
+                    stem = Path(src).stem
+                    rp = rd / (stem + ".jpg")
+                    if rp.exists():
+                        sc["src"] = "photos/ready/%s.jpg" % stem
+                        hit += 1
+                    else:
+                        miss.append(stem)
+                pw.write_text(json.dumps(pj2, ensure_ascii=False, indent=2), encoding="utf-8")
+                print("已写回 project.json：%d 个镜头改用安全区版本" % hit)
+                if miss:
+                    print("这些镜头没找到对应照片（检查文件名）：%s" % "、".join(miss[:8]))
 
 
 if __name__ == "__main__":

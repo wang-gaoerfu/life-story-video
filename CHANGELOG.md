@@ -55,6 +55,18 @@
 
 ---
 
+### 修复与收尾
+
+- `render.py`：`src` 为空时不再把项目根目录当素材（会报图像读取错误），改为提示"画面缺失"；无字幕条时 `[bg]` 标签悬空导致 ffmpeg 滤镜绑定失败，已修
+- `init_project.py`：模板不再写一个不存在的 `photos/示例.jpg`，改为空 `src` + `todo` 说明；顺带创建 `renders/`
+- `photo_prep.py --apply`：安全区版本生成后可直接把 `photos/ready/` 路径写回 `scenes[].src`，不用手工改 JSON
+- `estimate.py`：自动读取 `data/pricing.json`；新增 `data/pricing.example.json` 供复制
+- `checkpoint.py`：说明与提示从"三道闸门"改为四道，简报说明补上新增项
+- `qc.py`：BGM 授权增加到期日校验（过期直接不通过）
+- `.gitignore`：补 `renders/`、`build/`、`_demo*/`
+
+---
+
 ## v1.4.0 — 2026-12-08
 
 ### 配方库扩容：9 套 → 26 套（10 组配色）

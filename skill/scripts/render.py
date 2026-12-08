@@ -509,9 +509,10 @@ def main():
                                        "-pix_fmt", "yuv420p", "-an", str(out)], "scene %s" % sid)
             continue
 
-        src = root / (sc.get("src") or "")
-        if not src.exists():
-            WARN.append("%s 画面缺失：%s" % (sid, sc.get("src")))
+        src_rel = (sc.get("src") or "").strip()
+        src = (root / src_rel) if src_rel else None
+        if src is None or not src.exists():
+            WARN.append("%s 画面缺失：%s" % (sid, sc.get("src") or "（src 为空）"))
             src = None
 
         # 对口型：存在 lipsync.src 时优先用它（见 scripts/lipsync.py）
@@ -562,7 +563,9 @@ def main():
             inputs += ["-i", str(scrim)]
             fc = base + ";[bg][1:v]overlay=0:%d:format=auto" % (H - scrim_h)
         else:
-            fc = base
+            # 没有字幕条时，base 末尾的 [bg] 没人接，会被 ffmpeg 判成悬空输出；
+            # 去掉标签让后面的 drawtext/fade 直接串在这条链上。
+            fc = base[:-4] if base.endswith("[bg]") else base
 
         for k, (t0, t1, txt) in enumerate(subs):
             fc += "," + text_clip("%s_%d" % (sid, k), txt, sub_size, C_SUB, border,

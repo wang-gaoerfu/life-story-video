@@ -234,7 +234,14 @@ def do_merge(root, pj, data):
         if sc is not None:
             sc["type"] = "clip"
             sc["src"] = "clips/%s.mp4" % sid
-        log("  合并 %s：%d 段 → %s（%.2fs）" % (sid, len(ts), out.name, media_duration(out)))
+            # 真实生成片段不要 boomerang（倒放会看出假），短了用定格补足
+            sc["loop_mode"] = "none"
+        got = media_duration(out)
+        want = scene_duration(by_id.get(sid) or {}, got)
+        if got < want * 0.8:
+            WARN.append("%s 拼出来 %.1fs，比镜头 %.1fs 短，渲染会定格补足；建议切段时覆盖全长"
+                        % (sid, got, want))
+        log("  合并 %s：%d 段 → %s（%.2fs）" % (sid, len(ts), out.name, got))
     save_project(root / "project.json", pj)
     log("\n已写回 project.json 的 scenes[].src，接着跑：")
     log("  python render.py project.json --only %s" % ",".join(by_scene.keys()))

@@ -61,13 +61,44 @@ def find_font():
     return None
 
 
-def make_card(path, W, H, title, sub):
+DATA = Path(__file__).resolve().parent.parent / "data" / "style-presets.json"
+
+
+def hex2rgb(s, default):
+    try:
+        s = (s or "").lstrip("#")
+        if len(s) == 6:
+            return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
+    except Exception:
+        pass
+    return default
+
+
+def resolve_palette(pj):
+    """标题卡取 style.palette：先看项目里写死的 hex，再按配色名去 style-presets.json 查。"""
+    st = pj.get("style") if isinstance(pj.get("style"), dict) else {}
+    pal = st.get("palette") if isinstance(st.get("palette"), dict) else {}
+    if not pal:
+        name = st.get("palette_id") or st.get("palette")
+        if isinstance(name, str) and DATA.exists():
+            try:
+                data = json.loads(DATA.read_text(encoding="utf-8"))
+                pal = (data.get("palettes") or {}).get(name) or {}
+            except Exception:
+                pal = {}
+    return {"bg": hex2rgb(pal.get("card_bg") or pal.get("bg"), (20, 16, 12)),
+            "title": hex2rgb(pal.get("title") or pal.get("card_title"), (242, 230, 210)),
+            "sub": hex2rgb(pal.get("subtitle") or pal.get("card_sub"), (227, 211, 180))}
+
+
+def make_card(path, W, H, title, sub, pal=None):
     """生成一张暗色标题卡，让剪映里的视频轨不留空档。"""
     try:
         from PIL import Image, ImageDraw, ImageFont
     except Exception:
         return None
-    img = Image.new("RGB", (W, H), (20, 16, 12))
+    pal = pal or {}
+    img = Image.new("RGB", (W, H), pal.get("bg", (20, 16, 12)))
     d = ImageDraw.Draw(img)
     fp = find_font()
     try:
@@ -78,12 +109,12 @@ def make_card(path, W, H, title, sub):
     cy = H // 2
     if title:
         w = d.textlength(title, font=f1)
-        d.text(((W - w) / 2, cy - int(W * 0.075)), title, font=f1, fill=(242, 230, 210))
+        d.text(((W - w) / 2, cy - int(W * 0.075)), title, font=f1, fill=pal.get("title", (242, 230, 210)))
     if sub:
         for i, line in enumerate(sub.split("\n")):
             w = d.textlength(line, font=f2)
             d.text(((W - w) / 2, cy + int(W * 0.02) + i * int(W * 0.05)), line,
-                   font=f2, fill=(227, 211, 180))
+                   font=f2, fill=pal.get("sub", (227, 211, 180)))
     path.parent.mkdir(parents=True, exist_ok=True)
     img.save(path)
     return path
@@ -309,7 +340,8 @@ def build(pj, root, base=None, assets_dir=None):
             sub = sc.get("card_sub") or ""
             card = None
             if assets_dir is not None:
-                card = make_card(assets_dir / ("%s_card.png" % sid), W, H, title, sub)
+                card = make_card(assets_dir / ("%s_card.png" % sid), W, H, title, sub,
+                                 resolve_palette(pj))
             if card and card.exists():
                 mat = m_video(card.name, str(card).replace("\\", "/"), W, H, dur, is_photo=True)
                 mats["videos"].append(mat)

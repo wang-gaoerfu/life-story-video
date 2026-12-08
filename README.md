@@ -3,11 +3,13 @@
 > 把一个人的一辈子，做成一部能让人当场安静下来的短片。
 > 你给照片、年份和几件小事，它给你故事线、分镜、画面、配音、字幕、成片。
 
+**主要做退休**：荣休仪式、退休家宴、寿宴、金婚、追思、家族留存。中国有几亿退休人群，子女想给父母做条片子，却说不清他们具体干了什么——这套流程就是为这种条件设计的。
+
 ![九宫格预览](examples/preview/preview-grid.png)
 
 一套可被 AI Agent 直接调用的技能包（Skill），也是一套可独立运行的本地渲染管线。核心不是"生成视频"，而是**先把人的一辈子讲清楚，再让画面服从故事**。
 
-当前版本 **v1.1.0**：在 v1.0 的基础上补齐了成本估算、对口型、长片分段、人物一致性、BGM 授权校验五块能力（代码已就位，等额度做实测）。
+当前版本 **v1.5.0**：40 套风格配方 + 地域/性格修饰层、老照片体检、四道确认闸门、分段出片、剪映草稿导出。代码全部就位，可零依赖自测。
 
 ---
 
@@ -65,7 +67,7 @@
 | 商用 BGM 授权靠自觉 | `audio.bgm_license` 字段 + `qc.py --deliver` 硬校验 | `python skill/scripts/qc.py ./项目/project.json --deliver` |
 | 交付是个死文件，客户改一个字就要重渲 | `export_jianying.py`：导出视频/音频/字幕三轨的剪映草稿，客户自己拖 | `python skill/scripts/export_jianying.py ./项目/project.json` |
 | 一把梭到底，客户说"第三段不对"要全片重来 | `checkpoint.py`：简报 / 故事线 / 分镜图 / 片段四道闸门，不过不许往下走 | `python skill/scripts/checkpoint.py ./项目/project.json` |
-| 所有片子都是暖褐+钢琴+缓推，一眼 AI 味 | `brief.py` + 26 套风格配方（可混搭 a+b、可 custom 自定义）：基调/结构/色彩/音乐/母题逐项谈定，写进 `style` 驱动提示词与画面 | `python skill/scripts/brief.py ./项目/project.json --init` |
+| 所有片子都是暖褐+钢琴+缓推，一眼 AI 味 | `brief.py` + 40 套风格配方（可混搭 a+b、可 custom 自定义）+ 地域/性格修饰层：基调/结构/色彩/音乐/母题逐项谈定，写进 `style` 驱动提示词与画面 | `python skill/scripts/brief.py ./项目/project.json --init` |
 | 一个 10 秒镜头崩了，整条作废 | `make_clips.py`：按 5-10 秒切段，逐段验收，坏的只重出那一段 | `python skill/scripts/make_clips.py ./项目/project.json --plan 5` |
 | 渲完才发现某镜不对 | `render.py --only` 逐镜渲、`--assemble` 只拼不重渲 | `python skill/scripts/render.py ./项目/project.json --only s03` |
 
@@ -163,14 +165,15 @@ life-story-video/
 │   ├── requirements.txt
 │   ├── references/
 │   │   ├── input-schema.md       # 档案卡 / 节点表 / project.json 字段规范（含 style / gates）
-│   │   ├── style-recipes.md      # 26 套风格配方（可混搭 a+b、可 custom 自定义）、结构选型、母题与音乐定法、出处
+│   │   ├── style-recipes.md      # 40 套风格配方（可混搭 a+b、可 custom 自定义）、地域与性格修饰层、结构选型、母题与音乐定法、出处
 │   │   ├── story-craft.md        # 节点卡公式、句式库、时长换算
 │   │   ├── storyboard-and-prompts.md  # 分镜表格式、图像/视频/配音提示词
 │   │   ├── motion-and-dialogue.md     # 动态镜头公式、boomerang、对白、音色表
 │   │   ├── music-and-mix.md      # BGM 选曲与混音参数
 │   │   └── qc-checklist.md       # 交付前检查清单
 │   ├── data/
-│   │   └── style-presets.json    # 26 套风格配方（可混搭 a+b、可 custom 自定义）+ 10 组配色（brief.py 读取）
+│   │   └── style-presets.json    # 40 套风格配方 + 10 组配色（brief.py 读取）
+│   │   ├── modifiers.json       # 8 个地域 + 7 种性格修饰层（brief.py / prompt_build.py 读取）
 │   └── scripts/
 │       ├── init_project.py       # 建项目骨架（--demo 可零依赖自测）
 │       ├── prompt_build.py       # 批量生成提示词，锚点逐字一致
@@ -222,7 +225,8 @@ life-story-video/
 | [09 人物一致性](docs/09-人物一致性.md) | 三级方案（锚点/参考图/标准像）、跨年龄只改四件事、崩了怎么退 |
 | [10 导出剪映草稿](docs/10-导出剪映草稿.md) | 让客户自己在剪映里改：草稿结构、时间线映射、版本适配与 diff |
 | [11 确认闸门与分段出片](docs/11-确认闸门与分段出片.md) | 五阶段三道闸门、按 5-10 秒切片段、坏段只重出、逐镜渲染再拼 |
-| [12 素材驱动与风格分层](docs/12-素材驱动与风格分层.md) | 一部片一个味道：创作简报七件事、style 如何驱动提示词/配色/BGM 分段 |
+| [12 素材驱动与风格分层](docs/12-素材驱动与风格分层.md) | 一部片一个味道：创作简报十一件事、地域与性格两层、style 如何驱动提示词/配色/BGM 分段 |
+| [13 退休纪念片专项](docs/13-退休纪念片专项.md) | 六种场合的时长/画幅/结尾、老照片五种情况怎么处理、子女代做怎么问、现场放映要点、伦理红线 |
 
 ---
 
@@ -305,7 +309,8 @@ life-story-video/
 - [x] 人物锚点结构化 + 提示词批生成（v1.1）
 - [x] BGM 授权登记与交付校验（v1.1）
 - [ ] 五块能力的整片实测报告（等额度）
-- [ ] 老照片修复与上色预处理脚本
+- [x] 老照片体检与安全区批处理（`photo_prep.py`）
+- [ ] 老照片去污修复与上色（依赖图像编辑能力，非脚本）
 - [ ] 16:9 大屏版布局
 - [ ] 提示词案例库（按年代 / 地区 / 职业分类）
 - [ ] 英文版文档

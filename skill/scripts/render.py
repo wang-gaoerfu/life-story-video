@@ -529,13 +529,21 @@ def main():
                            bottom_alpha=SCRIM_A) if subs else None
 
         if typ == "clip" and src:
-            use = src
-            if sc.get("loop_mode", "boomerang") == "boomerang":
+            # loop_mode: boomerang（短片段来回放，默认）/ none（真实生成片段，短了就定格补足）/ loop（硬循环）
+            mode = sc.get("loop_mode", "boomerang")
+            if mode == "boomerang":
                 use = build / "c" / ("%s_boom.mp4" % sid)
                 make_boomerang(src, use)
-            inputs = ["-stream_loop", "-1", "-i", str(use)]
+                inputs = ["-stream_loop", "-1", "-i", str(use)]
+                tail = ""
+            elif mode == "none":
+                inputs = ["-i", str(src)]
+                tail = ",tpad=stop_mode=clone:stop_duration=%.2f" % dur
+            else:
+                inputs = ["-stream_loop", "-1", "-i", str(src)]
+                tail = ""
             base = ("[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
-                    "setsar=1,fps=%d[bg]" % (W, H, W, H, FPS))
+                    "setsar=1,fps=%d%s[bg]" % (W, H, W, H, FPS, tail))
         elif src:
             inputs = ["-loop", "1", "-framerate", str(FPS), "-t", "%.2f" % dur, "-i", str(src)]
             big_w, big_h = int(W * 1.6) // 2 * 2, int(H * 1.6) // 2 * 2

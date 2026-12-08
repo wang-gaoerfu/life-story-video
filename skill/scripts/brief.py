@@ -26,10 +26,76 @@ from pathlib import Path
 
 KEY = Path(__file__).resolve().parent.parent
 PRESETS_FILE = KEY / "data" / "style-presets.json"
+MODIFIERS_FILE = KEY / "data" / "modifiers.json"
 
-REQUIRED = ["tone", "structure", "pov", "music", "pace", "motif", "palette"]
+REQUIRED = ["scene", "tone", "structure", "pov", "music", "pace", "motif", "persona", "palette", "region"]
+
+SCENES = {
+    "retire": {
+        "name": "退休 / 荣休",
+        "hint": "单位退休、荣休仪式、退休宴上放",
+        "target": 210, "aspect": "9:16",
+        "end": "结尾：把工牌/工具交出去，或全家人一起吃饭",
+        "structure": "career_arc",
+    },
+    "birthday": {
+        "name": "寿宴 / 生日",
+        "hint": "六十、七十、八十大寿，亲友在场",
+        "target": 180, "aspect": "16:9",
+        "end": "结尾：全家福 + 一句祝寿的话",
+        "structure": "chronological",
+    },
+    "wedding": {
+        "name": "金婚 / 结婚纪念",
+        "hint": "结婚 30/40/50 年，子女操办",
+        "target": 180, "aspect": "16:9",
+        "end": "结尾：两张结婚照对照 + 一句对彼此说的话",
+        "structure": "then_and_now",
+    },
+    "memorial": {
+        "name": "追思 / 纪念",
+        "hint": "告别仪式、周年追思，语气必须收着",
+        "target": 240, "aspect": "16:9",
+        "end": "结尾：一张安静的照片 + 名字与年份，不配欢快音乐",
+        "structure": "chronological",
+    },
+    "family": {
+        "name": "家族留存 / 口述史",
+        "hint": "给后代留着看，不赶时间",
+        "target": 300, "aspect": "16:9",
+        "end": "结尾：家谱式的一串名字，或一句家训",
+        "structure": "letter",
+    },
+}
+
+# 退休这一代人真正的共同记忆不是职业，是时代。命中时代词时给对应配方加权。
+ERA_TAGS = {
+    "知青": ["farm-mother", "teacher-chalk", "substitute-teacher", "village-cadre"],
+    "下乡": ["farm-mother", "village-vet", "substitute-teacher"],
+    "三线": ["railway-1970s", "coal-miner", "sugar-mill", "quiet-scholar"],
+    "支边": ["herder", "forestry", "railway-1970s"],
+    "参军": ["veteran-olive", "army-then-farm"],
+    "当兵": ["veteran-olive", "army-then-farm"],
+    "恢复高考": ["teacher-chalk", "quiet-scholar", "doctor-white"],
+    "下岗": ["railway-1970s", "textile-worker", "sugar-mill", "coal-miner",
+             "mechanic-garage", "breakfast-stall", "migrant-city", "city-driver"],
+    "改制": ["railway-1970s", "sugar-mill", "textile-worker", "mechanic-garage", "coal-miner"],
+    "买断": ["railway-1970s", "textile-worker", "migrant-city", "breakfast-stall"],
+    "乡镇企业": ["sugar-mill", "textile-worker", "mechanic-garage"],
+    "供销社": ["grain-station", "corner-shop"],
+    "粮票": ["grain-station", "corner-shop"],
+    "包产到户": ["farm-mother", "migrant-father", "orchard-tea"],
+    "打工潮": ["migrant-father", "migrant-city", "textile-worker"],
+    "深圳": ["migrant-city", "merchant-90s"],
+    "东北": ["railway-1970s", "coal-miner", "sugar-mill"],
+    "上海": ["textile-worker", "grain-station", "city-driver"],
+    "新疆": ["herder", "railway-1970s"],
+    "北大荒": ["farm-mother", "forestry"],
+}
 
 STRUCTURES = {
+    "career_arc": "职业线（入职 → 骨干/高光 → 退休交接），退休片最常用",
+    "handover": "交接式（把工具/工牌/手艺交给下一个人），适合荣休仪式",
     "story_spine": "故事脊椎（Once upon a time / Every day / Until one day / Because of that / Until finally / Ever since）",
     "chronological": "顺年纪录（童年→求学→工作→家庭→现在），靠细节密度撑住",
     "then_and_now": "今昔对照（现在的一件物 → 过去的一个人 → 回到现在）",
@@ -37,7 +103,52 @@ STRUCTURES = {
     "letter": "一封信念白（全片是写给某个人的话）",
 }
 
+def load_modifiers():
+    """性格 / 地域修饰层。文件缺了也让人能跑，只是没有这一层。"""
+    if MODIFIERS_FILE.exists():
+        try:
+            d = json.loads(MODIFIERS_FILE.read_text(encoding="utf-8"))
+            if d.get("regions") and d.get("personas"):
+                return d
+        except Exception:
+            pass
+    return {"regions": {"other": {"name": "不确定", "tags": [], "look": "", "props": [],
+                                  "light": "", "palette_hint": "", "speech": ""}},
+            "personas": {"other": {"name": "不确定", "tags": [], "gesture": "",
+                                   "camera": "", "avoid": "", "voice": ""}}}
+
+
+MODIFIERS = load_modifiers()
+REGIONS = MODIFIERS["regions"]
+PERSONAS = MODIFIERS["personas"]
+
+
+def suggest_region(text):
+    """按地名/生活场景词猜地域，猜不出就返回 other。"""
+    best, best_hits = "other", []
+    for key, r in REGIONS.items():
+        if key == "other":
+            continue
+        hits = [t for t in r.get("tags") or [] if t and t in text]
+        if len(hits) > len(best_hits):
+            best, best_hits = key, hits
+    return best, best_hits
+
+
+def suggest_persona(text):
+    best, best_hits = "other", []
+    for key, p in PERSONAS.items():
+        if key == "other":
+            continue
+        hits = [t for t in p.get("tags") or [] if t and t in text]
+        if len(hits) > len(best_hits):
+            best, best_hits = key, hits
+    return best, best_hits
+
+
 QUESTIONS = [
+    ("scene", "用途与场合", "这条片在哪儿放？（决定时长、画幅、结尾怎么收）",
+     [k for k in SCENES]),
     ("tone", "情感基调", "这条片让人看完是什么感觉？（一句话，动词优先，不要形容词堆砌）",
      ["克制的骄傲，不煽情", "温厚的怀念，允许掉眼泪", "不服输的韧，带点硬气", "平静的告别，收着说"]),
     ("structure", "叙事结构", "按哪种骨架讲？（决定分镜顺序，选错要重排）",
@@ -53,6 +164,14 @@ QUESTIONS = [
      ["慢，单镜 7-9 秒，总长 3-5 分钟", "中慢，单镜 6-8 秒，总长 2-3 分钟", "中，单镜 5-7 秒，总长 90 秒-2 分钟"]),
     ("motif", "场景母题", "反复出现的 3-5 个具体物件/地点（不是\"家\"\"工作\"这种抽象词）",
      []),
+    ("persona", "人物气质", "他/她是个什么样的人？写看得见的行为，不写形容词（\"话少，手上有劲，跟人说话先递烟\"好过\"勤劳朴实\"）",
+     ["话少，手上有劲，说话带点方言", "爱笑，嗓门大，见谁都招呼",
+      "板正，衣服永远扣到最上面一颗", "急脾气，做事快，嘴上不饶人",
+      "慢性子，爱琢磨，东西坏了先自己修"]),
+    ("region", "地域", "他这一辈子主要在哪儿过？（决定房子长什么样、光是什么色、桌上摆什么）",
+     [k for k in REGIONS]),
+    ("persona_kind", "性格类型（可选）", "上面那条`persona`想选个现成的模板，就写 persona_kind（不写按 other 处理）",
+     [k for k in PERSONAS]),
 ]
 
 
@@ -94,10 +213,19 @@ def project_facts(pj, root):
 
 
 def rank_presets(text, presets):
+    """关键词打分：长词权重高，单字降权；命中时代词（知青/下岗/三线…）额外加权。"""
     scored = []
     for p in presets["presets"]:
-        hits = [t for t in p.get("tags") or [] if t and t in text]
-        scored.append((len(hits), hits, p))
+        hits, score = [], 0.0
+        for t in p.get("tags") or []:
+            if not t or t not in text:
+                continue
+            w = 1.0 if len(t) >= 2 else 0.4
+            hits.append(t)
+            score += w
+        era = [e for e in ERA_TAGS if e in text and p["id"] in ERA_TAGS[e]]
+        score += 2.0 * len(era)
+        scored.append((score, hits + era, p))
     scored.sort(key=lambda x: -x[0])
     return scored
 
@@ -128,9 +256,16 @@ def build_md(pj, facts, presets, ranked):
     A("- 照片：%d 张%s" % (len(facts["photos"]), "" if facts["photos"] else "（**photos/ 还是空的，先去要照片**）"))
     A("- 目标时长：%s" % ("%s 秒" % facts["target"] if facts["target"] else "未设定"))
     A("")
-    A("## 二、必须谈清楚的七件事")
+    zero = bool(ranked) and ranked[0][0] == 0
+    reg_guess, reg_hits = suggest_region(facts["text"])
+    pk_guess, pk_hits = suggest_persona(facts["text"])
+    A("## 二、必须谈清楚的%d件事" % len(QUESTIONS))
     A("")
     A("每一条都给了候选。**推荐值在最后**，但推荐只是起点——素材里有更硬的东西时，以素材为准。")
+    A("")
+    A("> 脚本按素材猜了两项：地域 `%s`%s；性格 `%s`%s。猜错直接在结论块改。"
+      % (reg_guess, "（命中：%s）" % "、".join(reg_hits) if reg_hits else "（无命中）",
+         pk_guess, "（命中：%s）" % "、".join(pk_hits) if pk_hits else "（无命中）"))
     A("")
     for i, (key, name, q, opts) in enumerate(QUESTIONS, 1):
         A("### %d. %s" % (i, name))
@@ -138,21 +273,54 @@ def build_md(pj, facts, presets, ranked):
         A(q)
         A("")
         for o in opts:
-            if key == "structure":
+            if key == "scene":
+                s = SCENES[o]
+                A("- `%s` %s — %s；建议 %d 分钟、%s" % (o, s["name"], s["hint"], s["target"] // 60, s["aspect"]))
+            elif key == "structure":
                 A("- `%s` — %s" % (o, STRUCTURES[o]))
+            elif key == "region":
+                r = REGIONS[o]
+                if o == "other":
+                    A("- `other` 不确定 / 不强调地域")
+                else:
+                    A("- `%s` %s — %s；画面里常见：%s" % (
+                        o, r["name"], r.get("look") or "", "、".join(r.get("props") or []) or "—"))
+            elif key == "persona_kind":
+                p = PERSONAS[o]
+                if o == "other":
+                    A("- `other` 不套模板，按上面 `persona` 自己写的来")
+                else:
+                    A("- `%s` %s — %s" % (o, p["name"], p.get("gesture") or ""))
             else:
                 A("- %s" % o)
         if not opts:
             A("- （从照片和口述里挑，必须是能被拍出来的东西）")
         A("")
-    A("## 三、推荐（基于素材关键词匹配，只作参考）")
+    zero = bool(ranked) and ranked[0][0] == 0
+    reg_guess, reg_hits = suggest_region(facts["text"])
+    pk_guess, pk_hits = suggest_persona(facts["text"])
+    A("## 二、必须谈清楚的%d件事" % len(QUESTIONS))
     A("")
+    A("每一条都给了候选。**推荐值在最后**，但推荐只是起点——素材里有更硬的东西时，以素材为准。")
+    A("")
+    A("> 脚本按素材猜了两项：地域 `%s`%s；性格 `%s`%s。猜错直接在结论块改。"
+      % (reg_guess, "（命中：%s）" % "、".join(reg_hits) if reg_hits else "（无命中）",
+         pk_guess, "（命中：%s）" % "、".join(pk_hits) if pk_hits else "（无命中）"))
+    A("")
+    if zero:
+        A("## 三、通用备选（素材里一个特征词都没命中）")
+        A("")
+        A("下面三套是退休片里最常见的三类人。**它们不是推荐**，只是给你一个参考坐标，看看像不像。")
+        A("")
+    else:
+        A("## 三、推荐（基于素材关键词 + 时代词，只作参考）")
+        A("")
     A("| 配方 | 命中关键词 | 为什么适合 |")
     A("|---|---|---|")
     for n, hits, p in ranked[:3]:
         A("| `%s` %s | %s | %s |" % (p["id"], p["name"], "、".join(hits) if hits else "无直接命中", p.get("emotion") or ""))
     A("")
-    if ranked and ranked[0][0] == 0:
+    if zero:
         A("> 三个候选都没命中关键词：说明素材里的特征还不够具体。**先回去补细节**——他具体干什么活、用什么工具、常去哪儿。")
         A("")
     A("### 混搭建议")
@@ -176,15 +344,33 @@ def build_md(pj, facts, presets, ranked):
         A("> 确实要先用推荐配方：把 `preset` 改成 `%s`。" % top["id"])
         A("")
     A("```yaml")
+    A("# scene: retire 退休/荣休 | birthday 寿宴 | wedding 金婚 | memorial 追思 | family 家族留存")
+    A("scene: retire")
     A("# preset 三种写法：单个 / a+b 混搭 / custom（不用配方，film_look 必填）")
     A("preset: %s" % ("custom" if zero else top["id"]))
-    A("tone: %s" % top["emotion"])
-    A("structure: story_spine")
-    A("pov: %s" % (top.get("narration", {}).get("pov") or "晚辈第三人称旁白"))
-    A("music: %s" % music_text(top))
-    A("pace: %s" % (top.get("narration", {}).get("pace") or "慢，单镜 7-9 秒"))
-    A("palette: %s" % top.get("palette", "warm_brown"))
-    A("motif: %s" % "、".join(top.get("motif") or []))
+    if zero:
+        A("# 下面每项都得自己写。抄一个不像的配方，比空着更糟。")
+        A("tone: ")
+        A("structure: %s" % SCENES["retire"]["structure"])
+        A("pov: ")
+        A("music: ")
+        A("pace: 慢，单镜 7-9 秒")
+        A("palette: ")
+        A("motif: ")
+        A("persona: ")
+        A("region: ")
+        A("persona_kind: other")
+    else:
+        A("tone: %s" % top["emotion"])
+        A("structure: %s" % SCENES["retire"]["structure"])
+        A("pov: %s" % (top.get("narration", {}).get("pov") or "晚辈第三人称旁白"))
+        A("music: %s" % music_text(top))
+        A("pace: %s" % (top.get("narration", {}).get("pace") or "慢，单镜 7-9 秒"))
+        A("palette: %s" % top.get("palette", "warm_brown"))
+        A("motif: %s" % "、".join(top.get("motif") or []))
+        A("persona: 话少，手上有劲，说话带点方言")
+        A("region: %s" % reg_guess)
+        A("persona_kind: %s" % pk_guess)
     A("avoid: 不要煽情配乐，不要慢动作哭戏，不要 AI 味旁白腔")
     if zero:
         A("# custom 必填：一句能指导画面的话（介质 / 色调 / 光线 / 颗粒）")
@@ -266,6 +452,8 @@ def main():
         sys.exit("需要 project.json 路径（或先用 --list 看配方）")
 
     p = Path(args.project).resolve()
+    if p.is_dir():
+        p = p / "project.json"
     if not p.exists():
         sys.exit("找不到 project.json：%s" % p)
     pj = json.loads(p.read_text(encoding="utf-8-sig"))
@@ -280,12 +468,13 @@ def main():
         bf.write_text(build_md(pj, facts, presets, ranked), encoding="utf-8")
         print("已生成：%s" % bf)
         hits = ranked[0][1] if ranked else []
-        print("推荐配方：%s（命中：%s）" % (ranked[0][2]["id"], "、".join(hits) if hits else "无"))
-        if not hits:
-            print("一个关键词都没命中：结论块已默认 preset: custom。先补素材细节，或自己写 film_look。")
-        if len(ranked) > 1 and ranked[1][0] > 0:
-            print("可混搭：%s + %s" % (ranked[0][2]["id"], ranked[1][2]["id"]))
-        print("\n下一步：把「必须谈清楚的七件事」逐条和客户过，改末尾 yaml，再 --lock")
+        if hits:
+            print("推荐配方：%s（命中：%s）" % (ranked[0][2]["id"], "、".join(hits)))
+            if len(ranked) > 1 and ranked[1][0] > 0:
+                print("可混搭：%s + %s" % (ranked[0][2]["id"], ranked[1][2]["id"]))
+        else:
+            print("一个关键词都没命中：结论块已留空，等你自己写（或补素材细节后重跑 --init）")
+        print("\n下一步：把「必须谈清楚的%d件事」逐条和客户过，改末尾 yaml，再 --lock" % len(QUESTIONS))
 
     if args.lock:
         if not bf.exists():
@@ -293,9 +482,12 @@ def main():
         data = parse_yaml_block(bf.read_text(encoding="utf-8"))
         miss = [k for k in REQUIRED if not data.get(k)]
         if miss:
-            sys.exit("结论块缺项：%s\n七项必须都写，不能留空——留空等于把选择权丢给模板。" % "、".join(miss))
+            sys.exit("结论块缺项：%s\n%d 项必须都写，不能留空——留空等于把选择权丢给模板。"
+                     % ("、".join(miss), len(REQUIRED)))
         if data.get("structure") and data["structure"] not in STRUCTURES:
             sys.exit("未知 structure：%s（可选：%s）" % (data["structure"], "、".join(STRUCTURES)))
+        if data["scene"] not in SCENES:
+            sys.exit("未知 scene：%s（可选：%s）" % (data["scene"], "、".join(SCENES)))
 
         pid = (data.get("preset") or "").strip()
         ids = split_mix(pid)
@@ -347,27 +539,64 @@ def main():
         if data.get("avoid"):
             style["avoid"] = data["avoid"]
 
+        # 地域修饰层：决定屋子长什么样、光什么色、桌上摆什么
+        rid = (data.get("region") or "other").strip()
+        if rid not in REGIONS:
+            sys.exit("未知 region：%s（可选：%s）" % (rid, "、".join(REGIONS)))
+        r = REGIONS[rid]
+        style["region"] = {"id": rid, "name": r["name"], "look": r.get("look") or "",
+                           "props": r.get("props") or [], "light": r.get("light") or "",
+                           "speech": r.get("speech") or ""}
+        if r.get("palette_hint") and not data.get("palette"):
+            style["palette_name"] = r["palette_hint"]
+
         pj["style"] = style
+        pk = (data.get("persona_kind") or "other").strip()
+        if pk not in PERSONAS:
+            sys.exit("未知 persona_kind：%s（可选：%s）" % (pk, "、".join(PERSONAS)))
+        per = PERSONAS[pk]
         pj["narrative"] = {
             "structure": data["structure"],
             "tone": data["tone"],
             "pov": data["pov"],
             "pace": data["pace"],
+            "persona": [x.strip() for x in data["persona"].replace("，", "、").replace(",", "、").split("、") if x.strip()],
+            "persona_kind": pk,
+            "persona_hint": {"name": per["name"], "gesture": per.get("gesture") or "",
+                             "camera": per.get("camera") or "", "avoid": per.get("avoid") or "",
+                             "voice": per.get("voice") or ""},
         }
         pj.setdefault("audio", {})
         if isinstance(pj["audio"], dict):
             pj["audio"]["bgm_style"] = data["music"]
-        pj["brief"] = {"file": "brief.md", "locked_at": datetime.now().strftime("%Y-%m-%d %H:%M")}
-
+        scn = SCENES[data["scene"]]
+        pj["brief"] = {
+            "file": "brief.md",
+            "locked_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "scene": data["scene"],
+            "scene_name": scn["name"],
+            "suggest_seconds": scn["target"],
+            "suggest_aspect": scn["aspect"],
+            "suggest_end": scn["end"],
+        }
+        # --lock 本身就是「客户已确认简报」，顺手把第一道闸门过掉，省一次调用
+        gates = pj.setdefault("gates", {})
+        gates["brief"] = {"status": "passed",
+                          "at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                          "note": "brief.py --lock"}
         p.write_text(json.dumps(pj, ensure_ascii=False, indent=2), encoding="utf-8")
-        print("已写入 project.json：style / narrative / audio.bgm_style")
+        print("已写入 project.json：style / narrative / audio.bgm_style / brief.scene_profile")
+        print("  场合：%s（建议 %d 分钟、%s）" % (scn["name"], scn["target"] // 60, scn["aspect"]))
+        print("  结尾建议：%s" % scn["end"])
         print("  配方：%s" % (pid or "（未用）"))
         print("  风格句：%s" % style["film_look"])
         print("  镜头：%s" % style["lens"])
         print("  运镜：amp=%s  prefer=%s" % (motion.get("amp"), ",".join(motion.get("prefer") or [])))
         print("  色彩：%s" % data["palette"])
+        print("  地域：%s（%s）" % (r["name"], "、".join(r.get("props") or []) or "不加额外道具"))
+        print("  性格：%s（%s）" % (per["name"], per.get("gesture") or "按 persona 自述"))
         print("  母题：%s" % "、".join(motif))
-        print("\n下一步：checkpoint.py --pass brief，然后开始写故事线")
+        print("\n第一道闸门 brief 已自动过。下一步：写故事线 → checkpoint.py --pass story")
 
     if args.check:
         ok = True
@@ -405,6 +634,18 @@ def main():
         nar = pj.get("narrative") or {}
         if nar:
             print("  结构：%s  视角：%s" % (nar.get("structure"), nar.get("pov")))
+            if nar.get("persona"):
+                print("  人物气质：%s" % "、".join(nar["persona"]))
+            rg = (s.get("region") or {}) if isinstance(pj.get("style"), dict) else {}
+            if rg.get("name"):
+                print("  地域：%s（%s）" % (rg["name"], "、".join(rg.get("props") or []) or "—"))
+            ph = nar.get("persona_hint") or {}
+            if ph.get("name"):
+                print("  性格：%s" % ph["name"])
+        br = pj.get("brief") or {}
+        if br.get("scene"):
+            print("  场合：%s  建议：%d 分钟 / %s" % (br.get("scene_name"), (br.get("suggest_seconds") or 180) // 60,
+                                                   br.get("suggest_aspect") or "9:16"))
 
 
 if __name__ == "__main__":

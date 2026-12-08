@@ -51,6 +51,8 @@ def main():
     ap.add_argument("project")
     ap.add_argument("--deliver", action="store_true",
                     help="交付模式：BGM 授权、对口型、全静帧等按不通过处理")
+    ap.add_argument("--review", action="store_true",
+                    help="额外生成 output/review-分镜.md，用于给客户确认")
     args = ap.parse_args()
 
     pj_path = Path(args.project).resolve()
@@ -146,6 +148,65 @@ def main():
                 WARN.append("%s 字幕 %.1f 字/秒，念不完，需要加时长或删字" % (sid, len(tx) / max(d, 0.1)))
         total += d
 
+    # ---- 叙事与风格一致性（v1.5 新增）----
+    nar = pj.get("narrative") or {}
+    st = pj.get("style") if isinstance(pj.get("style"), dict) else {}
+    years = [sc.get("year") for sc in scenes if isinstance(sc.get("year"), int)]
+    if years != sorted(years):
+        WARN.append("年份不是递增的：%s（回忆片可以插叙，但要确认是有意的）" % years)
+
+    birth = None
+    if pj.get("characters"):
+        birth = (pj["characters"][0] or {}).get("birth_year")
+    if isinstance(birth, int) and years:
+        if years[0] < birth:
+            BAD.append("第一个镜头的年份 %d 早于出生年 %d" % (years[0], birth))
+        for i, sc in enumerate(scenes, 1):
+            y, age = sc.get("year"), sc.get("age")
+            if isinstance(y, int) and isinstance(age, (int, float)) and abs((y - birth) - age) > 1:
+                WARN.append("%s 标 %s 岁，但 %d-%d=%d 岁，差得有点多"
+                            % (sc.get("id") or "s%02d" % i, age, y, birth, y - birth))
+
+    motif = st.get("motif") or []
+    if motif:
+        blob = " ".join(str(sc.get(k) or "") for sc in scenes
+                        for k in ("desc", "props", "subtitle", "note", "action"))
+        used = [m for m in motif if m and m in blob]
+        unused = [m for m in motif if m and m not in blob]
+        if len(used) < 2:
+            WARN.append("母题定了 %d 个，分镜里只出现 %d 个：母题要反复出现（3 次以上）才立得住" % (len(motif), len(used)))
+        elif unused:
+            WARN.append("这些母题在分镜里一次都没出现：%s" % "、".join(unused))
+
+    overrides = [sc.get("id") for sc in scenes if sc.get("style")]
+    if len(overrides) > max(1, len(scenes) * 0.3):
+        WARN.append("%d/%d 个镜头单独改了风格句，全片影调可能散了：%s"
+                    % (len(overrides), len(scenes), "、".join([x for x in overrides if x])))
+
+    seq, last, run_len = [], None, 1
+    for sc in scenes:
+        m = sc.get("motion") or "zoom_in"
+        if m == last:
+            run_len += 1
+        else:
+            if run_len >= 3:
+                seq.append("%s×%d" % (last, run_len))
+            last, run_len = m, 1
+    if run_len >= 3:
+        seq.append("%s×%d" % (last, run_len))
+    if seq:
+        WARN.append("连续多个镜头用同一种运镜（%s），观众会觉得单调，建议穿插 still 或反向运镜" % "、".join(seq))
+
+    if (pj.get("brief") or {}).get("scene") in ("retire", "memorial") \
+            and not any(sc.get("type") == "endcard" for sc in scenes):
+        WARN.append("退休/追思片没有 endcard 结尾卡：这类片结尾需要一个安静的画面 + 一句话收住")
+
+    gates = pj.get("gates") or {}
+    gate_missing = [k for k in ("brief", "story", "images", "clips")
+                    if (gates.get(k) or {}).get("status") != "passed"]
+    if gate_missing:
+        (BAD if args.deliver else WARN).append("还有闸门没过：%s（交付前必须全过）" % "、".join(gate_missing))
+
     # 目标时长
     tgt = pj.get("target_seconds")
     if tgt:
@@ -212,6 +273,43 @@ def main():
         sils = re.findall(r"silence_start: ([\d.]+)", out.stderr)
         if sils:
             WARN.append("检测到 %d 段 >2s 静音（开头：%s）" % (len(sils), sils[:3]))
+
+    if args.review:
+        (root / "output").mkdir(exist_ok=True)
+        br = pj.get("brief") or {}
+        md = ["# 分镜确认稿 · %s" % (pj.get("title") or root.name), "",
+              "| 项目 | 内容 |", "|---|---|",
+              "| 场合 | %s |" % (br.get("scene_name") or "未指定"),
+              "| 基调 | %s |" % (nar.get("tone") or "未指定"),
+              "| 结构 | %s |" % (nar.get("structure") or "未指定"),
+              "| 视角 | %s |" % (nar.get("pov") or "未指定"),
+              "| 人物气质 | %s |" % ("、".join(nar.get("persona") or []) or "未指定"),
+              "| 地域 | %s |" % (((st.get("region") or {}).get("name")) or "未指定"),
+              "| 性格 | %s |" % (((nar.get("persona_hint") or {}).get("name")) or "未指定"),
+              "| 总时长 | %.0f 秒 / %d 镜 |" % (total, len(scenes)),
+              "| 动态镜 | %d 条 |" % n_clip_plan,
+              "| 对白 | %d 句 |" % sum(len(sc.get("dialogue") or []) for sc in scenes),
+              "", "## 分镜", "",
+              "| 镜号 | 时长 | 类型 | 景别/运镜 | 画面 | 旁白/字幕 | 对白 | 素材 |",
+              "|---|---|---|---|---|---|---|---|"]
+        for i, sc in enumerate(scenes, 1):
+            sid = sc.get("id") or "s%02d" % i
+            dlg = "；".join([("%s：%s" % ((x.get("speaker") or ""), x.get("text") or "")).strip("：")
+                             for x in (sc.get("dialogue") or [])]) or "—"
+            md.append("| %s | %s | %s | %s / %s | %s | %s | %s | %s |" % (
+                sid, sc.get("duration") or "auto", sc.get("type") or "photo",
+                sc.get("shot") or "—", sc.get("motion") or "—",
+                (sc.get("desc") or sc.get("note") or "—").replace("|", "/"),
+                (sc.get("subtitle") or "—").replace("\n", " ").replace("|", "/"),
+                dlg.replace("|", "/"), sc.get("src") or "—"))
+        md += ["", "## 提示词", "", "见 `prompts/index.md`；单镜文件为 `prompts/sXX-image.txt` / `sXX-video.txt`。", "",
+               "## 待确认", "",
+               "1. 时间点、称呼、职务有没有错。",
+               "2. 有没有编造的事（AI 最容易在这里加戏）。",
+               "3. 每镜一句话说清了吗，说不清就是该拆镜。",
+               "4. 情绪有没有一个「顶」；结尾那句话对不对。"]
+        (root / "output" / "review-分镜.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+        print("分镜确认稿：output/review-分镜.md")
 
     for x in OK:
         print("  OK  " + x)

@@ -94,17 +94,37 @@ python skill/scripts/init_project.py ./我的项目 --title "某某的一生"
 
 会生成目录骨架、`project.json` 模板，以及 `archive.md` / `script.md` / `storyboard.md` 三张空表。
 
-### 3. 走流程、出片
+### 3. 按步骤跑（九步的含义见下面「工作流」）
 
 ```bash
-python skill/scripts/photo_prep.py ./我的项目 --sheet --fit   # 照片体检 + 安全区（可选但推荐）
-python skill/scripts/brief.py      ./我的项目 --init          # 生成创作简报，谈完再 --lock
-python skill/scripts/brief.py      ./我的项目 --lock
-python skill/scripts/render.py     ./我的项目/project.json
-python skill/scripts/qc.py         ./我的项目/project.json
+# ② 照片体检：先知道自己手里是什么牌
+python skill/scripts/photo_prep.py ./我的项目 --sheet --fit --apply
+
+# ③ 创作简报：十一件事谈完再锁，锁了才能往下走
+python skill/scripts/brief.py ./我的项目 --init
+python skill/scripts/brief.py ./我的项目 --lock
+
+# ④ 故事线与分镜：Agent 写 script.md / storyboard.md，客户逐条确认后放行
+python skill/scripts/checkpoint.py ./我的项目/project.json --pass story
+
+# ⑤ 出静帧：批量出提示词 → 逐镜生成 → 客户看拼图确认
+python skill/scripts/prompt_build.py ./我的项目/project.json
+python skill/scripts/checkpoint.py ./我的项目/project.json --pass images
+
+# ⑥ 出动态片段：按 5-10 秒切段，逐段验收，坏的只重做那一段
+python skill/scripts/make_clips.py ./我的项目/project.json --plan 5
+python skill/scripts/checkpoint.py ./我的项目/project.json --pass clips
+
+# ⑦⑧ 出声音 + 合成
+python skill/scripts/render.py ./我的项目/project.json              # 长片加 --segment-seconds 600
+
+# ⑨ 质检与交付
+python skill/scripts/qc.py ./我的项目/project.json --deliver
 ```
 
-输出：`output/<片名>.mp4` + `output/字幕.srt`。
+输出：`output/<片名>.mp4` + `output/字幕.srt` + `output/review-分镜.md`。
+
+只做自测、不给人看时，`render.py --force` 可以跳过闸门；**对客户的片子不要加 `--force`**。
 
 素材放：`photos/`（真实照片）、`images/`（生成静帧）、`clips/`（生成的动态镜头）、`audio/`（旁白与对白）、`bgm/`（音乐）。
 
@@ -122,32 +142,37 @@ python skill/scripts/qc.py         ./我的项目/project.json
 
 ## 工作流
 
+一条片子九步。前三步不花钱，从第四步开始每一步都比上一步贵，所以四道闸门都卡在"变贵"之前。
+
 ```
-收料 ──► 照片体检 ──► 创作简报 ──► 故事线 ──► 分镜 ──► 出画面 ──► 出声音 ──► 合成 ──► 质检 ──► 交付
-归档卡     体检报告      十一件事      节点卡     分镜表   photo/gen   旁白/对白    渲染    机器+人
+收料 → 照片体检 → 创作简报（闸） → 故事线与分镜（闸） → 出静帧（闸） → 出动态片段（闸） → 出声音 → 合成 → 质检交付
 ```
 
-| 阶段 | 产物 | 谁来做 | 关键点 |
-|---|---|---|---|
-| 1 收料 | `archive.md` 人物档案卡 | 人 + Agent | 问出细节，别问形容词 |
-| 2 照片体检 | `photos/照片体检.md` | 脚本 | 低分辨率、比例、亮度先量一遍 |
-| 3 创作简报 | `brief.md` → `project.json` | 人确认 | **必须谈完再锁定** |
-| 4 故事线 | `script.md` 6-9 张节点卡 | 人确认 | **必须确认再往下走** |
-| 5 分镜 | `storyboard.md` + `project.json` | 人确认 | **必须确认再往下走** |
-| 6 画面 | `photos/ images/ clips/` | Agent | 动态只给高点，切段生成 |
-| 7 声音 | `audio/ bgm/` | Agent | 一镜一文件 |
-| 8 合成 | `output/*.mp4` | 脚本 | 全自动，可逐镜重渲 |
-| 9 质检 | 检查报告 + 分镜确认稿 | 脚本 + 人 | 人必须完整看一遍 |
+（闸）= 必须停下来让客户确认，确认过才往下走。
 
-**四道闸门**：`brief`（简报）→ `story`（故事线与分镜）→ `images`（全部镜头已出）→ `clips`（动态片段逐条看过）。越往后越贵，必须在便宜的时候卡住。
+| # | 步骤 | 你做什么 | 产出 | 过这一步的条件 |
+|---|---|---|---|---|
+| 1 | 收料 | 访谈、翻相册、录一段口述 | `archive.md` 人物档案卡 | 能说出 3 个具体场景（在哪、在干什么、说了什么），不是"勤劳一生" |
+| 2 | 照片体检 | 跑 `photo_prep.py` | `photos/照片体检.md` + 联系表 | 知道哪几张要重拍、哪几张不能放大 |
+| 3 | 创作简报（闸） | 和客户谈定十一件事，跑 `brief.py --lock` | `brief.md` + `project.json` 的 style | 场合、时长、基调、结构、视角、称谓、结尾、音乐、禁忌、交付方式、授权全部落字 |
+| 4 | 故事线与分镜（闸） | 写 6-9 张节点卡，再拆成分镜表 | `script.md`、`storyboard.md` | 客户逐条点头：时间点对不对、有没有编造、情绪有没有顶 |
+| 5 | 出静帧（闸） | 老照片修好 + 需要补的画面生成 | `images/`、`photos/ready/` | 客户看拼图能认出"这就是我爸/我妈" |
+| 6 | 出动态片段（闸） | 只给情绪高点，按 5-10 秒切段生成 | `clips/` | 逐条看过：人动得像人、首尾接得上、没崩手崩脸 |
+| 7 | 出声音 | 旁白逐镜生成、对白逐句、BGM 定一首 | `audio/`、`bgm/` | 旁白与字幕逐字一致，授权登记填了 |
+| 8 | 合成 | 跑 `render.py`（长片加 `--segment-seconds`） | `output/*.mp4`、`字幕.srt` | 时长与计划一致、无黑帧、无断音 |
+| 9 | 质检交付 | 跑 `qc.py --deliver`，再自己完整看一遍 | 成片 + 分镜确认稿 | 机器全绿，人眼也过 |
+
+四道闸门的命令都一样，只换标签：
 
 ```bash
-python skill/scripts/checkpoint.py ./项目/project.json                 # 卡在哪
-python skill/scripts/checkpoint.py ./项目/project.json --pass story    # 通过
+python skill/scripts/checkpoint.py ./项目/project.json                 # 现在卡在哪
+python skill/scripts/checkpoint.py ./项目/project.json --pass story    # 客户确认了，放行
 python skill/scripts/checkpoint.py ./项目/project.json --reset images  # 退回重做
 ```
 
-到闸门必须停下来问客户，并给出你的推荐，不要自己判过。
+闸门标签：`brief`（简报）→ `story`（故事线与分镜）→ `images`（静帧全部出完）→ `clips`（动态片段逐条看过）。
+
+到闸门必须问客户，并给出你的推荐（"我建议结尾用关门声，不用掌声"），不要自己判过——**改一版分镜只要十分钟，改一版成片要重跑一整轮。**
 
 ---
 

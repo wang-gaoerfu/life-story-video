@@ -144,6 +144,17 @@ python scripts/qc.py <项目目录>/project.json --deliver  # 交付前，必须
 
 交付：成片 mp4、字幕 srt、分镜表、节点卡脚本、素材包目录。成片用 `present_files` 交付，不要用图片卡片。
 
+如果客户需要自己改（换照片、改字幕、调音量），额外导出一份剪映草稿：
+
+```bash
+python scripts/export_jianying.py <项目目录>/project.json
+# 若剪映版本打不开，用一份能打开的草稿做版本模板
+python scripts/export_jianying.py <项目目录>/project.json --from-draft "<某草稿>/draft_content.json"
+python scripts/export_jianying.py <项目目录>/project.json --check   # 结构自检
+```
+
+草稿含画面、旁白与BGM、字幕三条轨；标题卡会生成静态卡图补位。**该格式无官方文档、随版本变化**，交付说明里要写清"如打不开请用 --from-draft"。
+
 ## 硬性要求
 
 - 旁白中出现的事实必须来自用户提供的资料，不许编造年份、职务、亲历事件。
@@ -173,4 +184,5 @@ python scripts/qc.py <项目目录>/project.json --deliver  # 交付前，必须
 | `scripts/lipsync.py` | 对白音轨抽取 + 外部对口型工具适配层 |
 | `scripts/render.py` | 合成出片；`--segment-seconds` 支持长片分段 |
 | `scripts/qc.py` | 质检；`--deliver` 为交付级硬校验 |
+| `scripts/export_jianying.py` | 导出剪映草稿（视频/音频/字幕三轨），给客户继续改 |
 | `scripts/doctor.py` | 环境自检（Python / ffmpeg / 字体 / 滤镜） |

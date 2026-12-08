@@ -4,6 +4,24 @@
 
 ---
 
+## v1.1.1 — 2026-12-08
+
+### 新增：剪映草稿导出（`scripts/export_jianying.py`）
+
+- 把 `project.json` 转成剪映专业版草稿：`draft_content.json` + `draft_meta_info.json` + `README.txt`
+- 三条轨：画面（photo/video 连续排列）、旁白与BGM（逐句排期，BGM 循环铺满）、字幕（与配音对齐）
+- 标题卡/结尾卡自动用 Pillow 生成暗色卡图补位，保证视频轨无空档、时长自洽
+- 时间单位统一微秒；片段、物料、附属物料（speed/placeholder/canvas/sound_channel）引用完整
+- `--check`：id 唯一性、引用可解析、零时长段、视频轨空档、轨道总长与 duration 一致
+- `--from-draft`：用一份能正常打开的草稿对齐 `config/platform/version/fps/canvas_config`，应对版本差异
+- 文档 `docs/10-导出剪映草稿.md`：草稿结构、时间线映射、版本适配、字段 diff 方法、能力边界
+
+### 说明
+
+剪映草稿格式无官方文档且随版本变化，本功能**只保证结构自洽，不保证每个版本都能打开**。已在 13.5 秒样片上通过结构自检，未在剪映客户端实测。
+
+---
+
 ## v1.1.0 — 2026-12-08
 
 补齐 v1.0 "诚实清单"里的五项缺口。**代码与文档已完成，受账号额度限制未做整片实测**，实测报告见 Roadmap。

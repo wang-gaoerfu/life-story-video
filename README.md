@@ -54,15 +54,14 @@
 
 ---
 
-## v1.1 补齐的五块
-
-| 缺口 | 现在有什么 | 怎么用 |
+## v1.1 补齐的六块| 缺口 | 现在有什么 | 怎么用 |
 |---|---|---|
 | 动态镜头按秒计费，报价靠拍脑袋 | `scripts/estimate.py`：条数、秒数、字数、成本、报价参考一次算完 | `python skill/scripts/estimate.py ./项目/project.json` |
 | 对白只有"人在动"，嘴型对不上 | `scripts/lipsync.py`：抽对白音轨 + 外部工具适配层，无模型也能走手动路线 | `python skill/scripts/lipsync.py ./项目/project.json --dry-run` |
 | 3 分钟以上一次渲染会超时 | `render.py --segment-seconds`：分段渲染，BGM 用 `atrim` 偏移保持连续 | `--segment-seconds 150` |
 | 跨年龄人物会漂 | `characters` + `eras` 结构化锚点，`prompt_build.py` 保证逐字一致；L1/L2/L3 三级方案 | `python skill/scripts/prompt_build.py ./项目/project.json` |
 | 商用 BGM 授权靠自觉 | `audio.bgm_license` 字段 + `qc.py --deliver` 硬校验 | `python skill/scripts/qc.py ./项目/project.json --deliver` |
+| 交付是个死文件，客户改一个字就要重渲 | `export_jianying.py`：导出视频/音频/字幕三轨的剪映草稿，客户自己拖 | `python skill/scripts/export_jianying.py ./项目/project.json` |
 
 注意：这五块**代码与文档已完成，但受账号额度限制还没做整片实测**。跑通了欢迎提 Issue 反馈，跑不通更欢迎——那是这个项目最需要的东西。
 
@@ -170,6 +169,7 @@ life-story-video/
 │       ├── lipsync.py            # 对口型：对白音轨 + 外部工具适配
 │       ├── render.py             # 渲染主程序（运镜/动态/对白/字幕/混音/分段）
 │       ├── qc.py                 # 自动质检（--deliver 硬校验）
+│       ├── export_jianying.py    # 导出剪映草稿，给客户继续改
 │       └── doctor.py             # 环境自检
 ├── docs/                         # 方法论，从 0 到 1 的完整教程
 │   ├── 00-使用说明.md
@@ -208,6 +208,7 @@ life-story-video/
 | [07 跨平台安装](docs/07-跨平台安装.md) | Windows / macOS / Linux 的依赖与字体 |
 | [08 成本与长片](docs/08-成本与长片.md) | 生成前先算钱、优惠八条、长片分段与段边界检查 |
 | [09 人物一致性](docs/09-人物一致性.md) | 三级方案（锚点/参考图/标准像）、跨年龄只改四件事、崩了怎么退 |
+| [10 导出剪映草稿](docs/10-导出剪映草稿.md) | 让客户自己在剪映里改：草稿结构、时间线映射、版本适配与 diff |
 
 ---
 
@@ -278,6 +279,7 @@ life-story-video/
 5. **BGM 授权**：`qc.py --deliver` 能拦"没登记"，拦不住"登记了但其实是盗用"——凭证要人核。
 6. **动态镜头按秒计费**：一条 5 秒镜头成本不低，所以只给情绪高点。
 7. **肖像与隐私**：使用他人照片前必须取得授权；已故亲人只做照片 + 画外音，不做拟真复活。
+8. **剪映草稿**：只保证结构自洽（id/引用/时间轴/时长），**没在剪映客户端实测**；版本差异用 `--from-draft` 兜底（见 [docs/10](docs/10-导出剪映草稿.md)）。
 
 ---
 

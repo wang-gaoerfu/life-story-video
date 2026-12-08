@@ -103,6 +103,7 @@ def main():
             with_audio = False
             retry = 1.6
             write = False
+            data = None
 
         out = be.plan(str(p), A())
         ok("三档都出", len(out) == 3, len(out))
@@ -121,6 +122,28 @@ def main():
         ok("best 档只出一条", len(out2) == 1, len(out2))
         ok("best 1080p 单价不低于平衡档", out2[0]["video"]["cost"] >= out[1]["video"]["cost"],
            (out2, out))
+
+        # 混用多后端：一镜已定死用可灵 4.0，其余镜仍参与比价
+        pj2 = {
+            "title": "混用测试",
+            "scenes": [
+                {"id": "s01", "type": "clip", "duration": 6, "backend": "kling-4", "subtitle": "锁定镜"},
+                {"id": "s02", "type": "clip", "duration": 4, "subtitle": "自由镜"},
+                {"id": "s03", "type": "clip", "duration": 5, "backend": "no-such-backend", "subtitle": "写错的"},
+            ],
+        }
+        p2 = Path(d) / "p2.json"
+        p2.write_text(json.dumps(pj2, ensure_ascii=False), encoding="utf-8")
+        A.tier = None
+        A.resolution = "720p"
+        out3 = be.plan(str(p2), A())
+        ok("锁定镜按自己的单价算", abs(out3[1]["locked_cost"] - 6 * 1.0 * 1.6) < 0.01,
+           out3[1]["locked_cost"])
+        ok("写错的后端不中断", out3[1]["total"] > out3[1]["locked_cost"], out3[1])
+        ok("自由镜用平衡档最便宜的", out3[1]["video"] and out3[1]["video"]["id"] == "kling-v3",
+           out3[1]["video"])
+        ok("自由镜只算未锁的秒数", abs(out3[1]["video"]["cost"] - 9 * 0.6 * 1.6) < 0.01,
+           out3[1]["video"]["cost"])
 
     print("")
     print("%d 通过 / %d 失败" % (len(PASS), len(FAIL)))

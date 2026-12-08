@@ -173,6 +173,14 @@ def print_table(cap, rows, skipped, args):
         print("  价格出处：%s" % best["source"])
 
 
+def find_backend(data, bid):
+    for items in (data.get("caps") or {}).values():
+        for be in items:
+            if be.get("id") == bid:
+                return be
+    return None
+
+
 def plan(pj_path, args):
     root = Path(pj_path).resolve().parent
     pj = json.loads(Path(pj_path).read_text(encoding="utf-8-sig"))
@@ -205,32 +213,65 @@ def plan(pj_path, args):
         key = {"cheap": 0, "balanced": 1, "best": 2}[args.tier]
         tiers = [tiers[key]]
 
+    # 已经定死后端的镜（scenes[].backend）不再参与比价：这一镜用了谁，就按谁算
+    data = load(args.data)
+    locked, bad_locked, free_secs = [], [], clip_secs
+    for i, sc in enumerate(scenes, 1):
+        if sc.get("type") != "clip":
+            continue
+        bid = sc.get("backend")
+        if not bid:
+            continue
+        sid = sc.get("id") or "s%02d" % i
+        dur = float(sc.get("duration") or 5.0)
+        be = find_backend(data, bid)
+        if not be:
+            bad_locked.append((sid, bid))
+            continue
+        free_secs -= dur
+        locked.append((sid, be, dur))
+    if bad_locked:
+        for sid, bid in bad_locked:
+            print("提醒：%s 写的后端 %s 不在 backends.json 里，按未锁处理" % (sid, bid))
+
     out = []
     for label, q, note in tiers:
-        vrows, _ = route("video", seconds=clip_secs, min_quality=q,
+        vrows, _ = route("video", seconds=max(free_secs, 0), min_quality=q,
                          resolution=args.resolution, with_audio=args.with_audio,
-                         retry=args.retry)
+                         retry=args.retry, data=data)
         irows, _ = route("image", images=n_gen, min_quality=q, retry=args.retry,
-                         exclude_adapters=("photo",))
+                         exclude_adapters=("photo",), data=data)
         # 试拍档：先用最低质档跑一遍，再按平衡档正式出（这一步很多人省掉，结果整条重来）
-        v = vrows[0] if vrows else None
+        v = vrows[0] if (vrows and free_secs > 0) else None
         im = irows[0] if irows else None
-        total = (v["cost"] if v else 0) + (im["cost"] if im else 0)
+        locked_cost = 0.0
+        for sid, be, dur in locked:
+            c, _ = cost_of(be, seconds=dur, resolution=resolve(args.resolution, be),
+                           with_audio=args.with_audio, retry=args.retry)
+            locked_cost += c or 0.0
+        total = (v["cost"] if v else 0) + (im["cost"] if im else 0) + locked_cost
         out.append({"tier": label, "min_quality": q, "note": note,
-                    "video": v, "image": im, "total": round(total, 2)})
+                    "video": v, "image": im, "locked_cost": round(locked_cost, 2),
+                    "total": round(total, 2)})
 
     print("")
     print("项目：%s" % (pj.get("title") or Path(pj_path).stem))
     print("素材：%d 镜（真实照片 %d / 需生成静帧 %d / 动态 %d，共 %.1f 秒）；配音 %d 字"
           % (len(scenes), n_photo, n_gen, n_clip, clip_secs, chars))
     print("")
-    print("  %-22s %-24s %-24s %s" % ("档位", "动态后端", "静帧后端", "估算合计"))
+    print("  %-22s %-24s %-24s %s" % ("档位", "动态后端（未锁的镜）", "静帧后端", "估算合计"))
     for o in out:
         vn = "%s（%.2f）" % (o["video"]["name"], o["video"]["cost"]) if o["video"] else "—"
         inm = "%s（%.2f）" % (o["image"]["name"], o["image"]["cost"]) if o["image"] else "—"
         if n_gen == 0:
             inm = "—（无需生成）"
         print("  %-22s %-24s %-24s %.2f 元" % (o["tier"], vn[:24], inm[:24], o["total"]))
+    if locked:
+        print("")
+        print("  已定后端的镜（不参与比价，按各自单价算）：")
+        for sid, be, dur in locked:
+            print("    - %s → %s，%.1fs" % (sid, be["name"], dur))
+        print("    合计 %.2f 元" % out[-1]["locked_cost"])
     print("")
     for o in out:
         print("  · %s：%s" % (o["tier"], o["note"]))

@@ -255,6 +255,7 @@ def main():
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--prompt", default="")
     ap.add_argument("--done", default="")
+    ap.add_argument("--backend", default="", help="这一段是哪家出的（写进 project.json，混用多后端时用）")
     ap.add_argument("--file", default="")
     ap.add_argument("--reject", default="")
     ap.add_argument("--why", default="")
@@ -302,8 +303,19 @@ def main():
         t["file"] = str(fp.relative_to(root)).replace("\\", "/")
         t["note"] = "%.2fs" % d
         t["at"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+        if args.backend:
+            # 记下这一段是哪家出的：同一个项目可以混用几家，重做时不用猜
+            t["backend"] = args.backend
+            sid = t["id"].split("-")[0]
+            for sc in pj.get("scenes", []):
+                if (sc.get("id") or "") == sid:
+                    sc["backend"] = args.backend
+                    break
+            save_project(p, pj)
         save_tasks(root, data)
         log("%s 登记完成（%.2fs，计划 %.2fs）" % (t["id"], d, t["seconds"]))
+        if args.backend:
+            log("  后端记为 %s，已写回 project.json 的 scenes[].backend" % args.backend)
         if abs(d - t["seconds"]) > max(0.6, t["seconds"] * 0.25):
             log("  提醒：时长差得较多，合片后可能要补一帧或裁掉一点")
         return

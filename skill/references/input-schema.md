@@ -153,6 +153,7 @@
 - `dialogue`：对白数组，每项 `{src, speaker, text, gap?}`。`gap` 默认取 `audio.line_gap`（0.45 秒）。
 - `subtitle`：旁白的字幕文本，用 `\n` 手动断行；超过 `max_chars` 脚本会自动再断。对白字幕由脚本按 `speaker：text` 生成，不要写进 `subtitle`。
 - `transition`：默认 `fade`（0.3 秒），可设 `none`。
+- `backend`（仅 clip，可选）：这一镜是哪家出的，写 `data/backends.json` 里的 `id`（如 `kling-v3`、`seedance-2`、`libtv`、`comfy-local`）。**一个项目可以混用多家**：`make_clips.py --done ... --backend kling-v3` 会自动写回。写了就不再参与 `backends.py --plan` 的比价，已做好的镜头不会被"更便宜的方案"改掉。
 
 ### 人物与提示词相关（`prompt_build.py` 用）
 

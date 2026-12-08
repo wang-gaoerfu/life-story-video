@@ -106,11 +106,18 @@ def main():
     ap.add_argument("project")
     ap.add_argument("--out", default=None)
     ap.add_argument("--stdout", action="store_true")
+    ap.add_argument("--force", action="store_true", help="跳过闸门检查")
     args = ap.parse_args()
 
     p = Path(args.project).resolve()
     pj = json.loads(p.read_text(encoding="utf-8-sig"))
     root = p.parent
+    if not args.force:
+        if ((pj.get("gates") or {}).get("story") or {}).get("status") != "passed":
+            print("提示：故事线与分镜还没确认（闸门 story 未通过），提示词可能白出。\n"
+                  "确认后：python checkpoint.py %s --pass story" % args.project)
+            print("确实要先出：加 --force")
+            return 2
     scenes = pj.get("scenes", [])
     chars = {c.get("id"): c for c in (pj.get("characters") or [])}
     out_dir = Path(args.out).resolve() if args.out else (root / "prompts")

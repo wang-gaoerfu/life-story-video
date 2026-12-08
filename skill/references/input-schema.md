@@ -172,6 +172,23 @@
 
 - `target_seconds`：目标时长；`qc.py` 超过 ±15% 会提示。
 - 分段渲染不在 json 里配，走命令行：`render.py project.json --segment-seconds 150`。
+- 逐镜渲染：`render.py project.json --only s03,s05` → `renders/<id>.mp4`；拼片：`--assemble`（不重渲）。
+
+### 确认闸门（gates）
+
+`gates` 由 `checkpoint.py` 写，也可手写。缺省视为 `pending`：
+
+```json
+"gates": {
+  "story":  {"status": "passed", "at": "2026-12-08 21:10", "note": "客户确认的要点"},
+  "images": {"status": "pending"},
+  "clips":  {"status": "pending"}
+}
+```
+
+- `status` 只有 `passed` / `pending`；`render.py` 与 `make_clips.py` 会自动卡。
+- `--force` 跳过检查（自测、看粗效果），交付版必须三道全过。
+- 分段任务不写在 `project.json` 里，另存 `clips/tasks.json`，由 `make_clips.py` 维护。
 
 ## 三、目录结构
 
@@ -183,9 +200,12 @@
 ├── storyboard.md       # 分镜表
 ├── photos/             # 真实照片
 ├── images/             # 生成画面
-├── clips/              # 动态镜头（图生视频产物）
+├── clips/              # 动态镜头（图生视频产物）+ tasks.json 分段任务
+├── renders/            # 逐镜渲染产物（--only）
+├── prompts/            # prompt_build.py 生成的提示词
 ├── audio/              # 逐镜旁白与对白
 ├── bgm/                # 背景音乐
 ├── build/              # 中间文件，可删
+├── jianying_draft/     # 剪映草稿（export_jianying.py）
 └── output/             # 成片与字幕
 ```

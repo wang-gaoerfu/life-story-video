@@ -4,6 +4,41 @@
 
 ---
 
+## v1.2.0 — 2026-12-08
+
+### 新增：三道确认闸门（`scripts/checkpoint.py`）
+
+- `story` / `images` / `clips` 三道闸门，状态写入 `project.json` 的 `gates` 字段，随项目走
+- `--pass` 放行、`--reset` 回退、`--require` 断言（未过退出码 1）
+- `render.py --only` 需 `images` 已过；`render.py` / `--assemble` 需 `clips` 已过；`make_clips.py --plan` 需 `images` 已过
+- `--force` 显式跳过，仅用于看粗效果
+
+### 新增：分段出片（`scripts/make_clips.py`）
+
+- 按 N 秒把动态镜切成若干段，生成 `clips/tasks.json`（todo / done / rejected）
+- `--prompt` 输出带"第 k/N 段、承接上段姿态与机位、不重新起势"约束的提示词
+- `--done` 登记并校验时长，`--reject` 只把这一段打回重做
+- `--merge` 把同镜多段拼成 `clips/<id>.mp4` 并写回 `scenes[].src`
+- `--check` 一次列清缺段、文件丢失、时长偏差
+
+### 新增：逐镜渲染与只拼不渲
+
+- `render.py --only s03,s05`：只渲指定镜到 `renders/<id>.mp4`，改哪镜重渲哪镜
+- `render.py --assemble`：不重渲，按镜序拼接 + BGM + SRT；校验缺段、**分辨率是否一致**（混用 `--draft` 会拼不上）、每段实际时长偏差
+- 排期逻辑抽成 `build_plan()`，`render` 与 `assemble` 共用同一套时间轴，保证字幕对齐
+
+### 文档
+
+- 新增 `docs/11-确认闸门与分段出片.md`：为什么停三次、每道闸门人该看什么、切段时长经验值、完整十步流程、七个常见坑
+- `SKILL.md` 工作流重写为五阶段三闸门（10 步 → 11 步），脚本表补 `checkpoint.py` / `make_clips.py`，硬性要求加"闸门全过才出交付版""动态镜必须切段"
+- README 补齐表扩到八块，自测命令加 `--force`
+
+### 修复
+
+- `media_duration()` 探测 mp4 时把 ffmpeg 的必然非 0 返回当成失败（会导致 `--assemble` 直接崩）
+
+---
+
 ## v1.1.1 — 2026-12-08
 
 ### 新增：剪映草稿导出（`scripts/export_jianying.py`）

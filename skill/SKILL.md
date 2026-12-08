@@ -33,7 +33,7 @@ pip install -r requirements.txt   # 缺什么补什么
 
 ```bash
 python scripts/init_project.py ./_demo --title "环境自测" --demo
-python scripts/render.py ./_demo/project.json --draft
+python scripts/render.py ./_demo/project.json --draft --force    # 自测跳过闸门
 ```
 
 13 秒占位片，中文字幕不是方框、没被底部切掉，就说明可用。占位素材是轻音垫底，`qc.py` 会提示音量偏小，属正常。
@@ -46,7 +46,24 @@ python scripts/render.py ./_demo/project.json --draft
 
 ## 工作流
 
-按顺序执行，每一步产出可审改的文件后再往下走。**第 2 步和第 3 步必须让用户确认再继续**，这两步返工最贵。
+**五个阶段，三道闸门。** 闸门不是可选项：越往后越贵，必须在便宜的时候卡住。
+
+| 闸门 | 卡住什么 | 通过后 |
+|---|---|---|
+| `story` | 故事线 + 分镜脚本（文字） | 才允许批量出图 |
+| `images` | 全部分镜图（一次看全的拼图） | 才允许出动态片段、渲染 |
+| `clips` | 分镜片段（逐条看） | 才允许拼成片 |
+
+状态存在 `project.json` 的 `gates` 字段，随项目走：
+
+```bash
+python scripts/checkpoint.py <项目目录>/project.json                    # 卡在哪
+python scripts/checkpoint.py <项目目录>/project.json --pass story --note "第3镜年份改成1987"
+python scripts/checkpoint.py <项目目录>/project.json --reset images
+```
+
+**到闸门必须停下来问用户，并给出你的推荐（"我建议 X，因为 Y"），不要自己判过了。**
+确实要先看个粗效果可以 `--force`，但交付版三道必须全过。
 
 ### 1. 收料：把口述变成档案
 
@@ -64,7 +81,7 @@ python scripts/render.py ./_demo/project.json --draft
 
 叙事必须包含：一个起点创伤或匮乏、一个转折（被谁托了一把）、一个高光（最骄傲的事）、一个今昔对照、一个献给句。避免形容词堆砌，凡是能用动作写的就不用形容词。
 
-产出 `script.md`（节点卡表 + 逐镜旁白 + 结尾献词），请用户确认。
+产出 `script.md`（节点卡表 + 逐镜旁白 + 结尾献词），**停在这里等确认**。客户改一个字都是在这一步最便宜。
 
 ### 3. 分镜：可拍摄的表
 
@@ -74,7 +91,13 @@ python scripts/render.py ./_demo/project.json --draft
 
 同时生成 `project.json`（结构见 `references/input-schema.md`），这是合成脚本唯一认的输入。请用户确认分镜表，确认后不再改结构。
 
-### 4. 出画面
+**闸门 1（story）**：故事线与分镜脚本一起给客户过一遍——时间点、人物称呼、有没有编造、每镜是否说得清、情绪有没有"顶"。给的是 Markdown 分镜表，不是 JSON。通过后：
+
+```bash
+python scripts/checkpoint.py <项目目录>/project.json --pass story --note "<客户确认的要点>"
+```
+
+### 4. 出画面（需要 story 已过）
 
 先把提示词批量生成出来，不要一镜一镜手写：
 
@@ -91,6 +114,12 @@ python scripts/prompt_build.py <项目目录>/project.json
 所有画面统一到画布尺寸（默认 1080×1920），命名 `images/s01.png`、`clips/s03.mp4`。
 
 **生成前必须先用 `estimate.py` 算钱并跟用户确认**（见下一条）。动态镜头按秒计费，先做 1 条验证风格，再批量。
+
+**闸门 2（images）**：所有分镜图出完，**拼成一张图一次看全**（不要一张张发，拼图才看得出节奏），检查人物是否同一人、年代是否正确、构图留白、有没有崩手崩脸。不合格只重生成那一张。通过后：
+
+```bash
+python scripts/checkpoint.py <项目目录>/project.json --pass images
+```
 
 ### 5. 算成本（动手烧钱之前）
 
@@ -117,21 +146,43 @@ python scripts/lipsync.py <项目目录>/project.json --scene s03 --cmd "<你的
 
 没有本地模型也能用：`--dry-run` 会准备好 `build/lip_s03.wav` 并打印手动路线（剪映/可灵等），导出到 `clips/s03_lip.mp4` 后 `--write` 写回即可。`render.py` 会自动优先用对口型视频。
 
-### 8. 合成
+### 8. 分段出片（需要 images 已过）
+
+不要一条 10 秒的镜头一次生成——第 8 秒崩了整条作废。切成 4-10 秒一段：
 
 ```bash
-python scripts/init_project.py <项目目录> --title "小辉的一生"     # 新项目才需要
-python scripts/render.py <项目目录>/project.json
-python scripts/render.py <项目目录>/project.json --segment-seconds 150   # 3 分钟以上
+python scripts/make_clips.py <项目目录>/project.json --plan 5      # 人像特写用 4-5，走动 5-8，空镜 8-10
+python scripts/make_clips.py <项目目录>/project.json --list
+python scripts/make_clips.py <项目目录>/project.json --prompt s03-2   # 带"第 k/N 段、承接上段"约束
+python scripts/make_clips.py <项目目录>/project.json --done s03-2 --file clips/s03-2.mp4
+python scripts/make_clips.py <项目目录>/project.json --reject s03-2 --why "脸漂了"   # 只重出这一段
+python scripts/make_clips.py <项目目录>/project.json --check
+python scripts/make_clips.py <项目目录>/project.json --merge       # 合成本镜并写回 scenes[].src
 ```
 
-`render.py` 自动做：逐镜时长按旁白长度对齐、Ken Burns 运镜、字幕烧制、旁白拼接、BGM 压低混音、淡入淡出、输出 `output/成片.mp4` 和 `output/字幕.srt`。
+**闸门 3（clips）**：逐条看——人动得像人吗、首尾接得上吗、有没有崩手崩脸。不合格只 `--reject` 那一段，其它段不动。通过后：
+
+```bash
+python scripts/checkpoint.py <项目目录>/project.json --pass clips
+```
+
+### 9. 合成（需要 clips 已过）
+
+逐镜渲、逐镜看、最后拼：
+
+```bash
+python scripts/render.py <项目目录>/project.json --only s03        # 只渲这一镜到 renders/s03.mp4
+python scripts/render.py <项目目录>/project.json --only s05        # 哪镜不对重渲哪镜
+python scripts/render.py <项目目录>/project.json --assemble        # 拼成片 + 混 BGM + 出字幕，不重渲
+```
+
+整片一把出也行（`render.py <项目目录>/project.json`），但**长片建议逐镜 + assemble**：`--assemble` 会检查缺段、分辨率是否一致（混用 `--draft` 会拼不上）、每段时长与排期差多少。
 
 **3 分钟以上必须分段**（`--segment-seconds 120~150`），段内各自混音、BGM 用 `atrim` 偏移保持连续、段边界只留 0.001 秒假淡化，最后整体拼接。一次 40 镜不分段容易超时白跑。
 
 依赖：ffmpeg（脚本会自动查找 `imageio-ffmpeg` 自带的二进制）、中文字体（默认微软雅黑）。缺 ffmpeg 时先 `pip install imageio-ffmpeg`。
 
-### 9. 质检
+### 10. 质检
 
 ```bash
 python scripts/qc.py <项目目录>/project.json            # 过程自查
@@ -140,7 +191,7 @@ python scripts/qc.py <项目目录>/project.json --deliver  # 交付前，必须
 
 按 `references/qc-checklist.md` 逐条过：总时长、旁白溢出、黑帧、静音段、字幕错字、音量峰值、人脸失真。`--deliver` 额外硬校验 BGM 授权、对口型缺失、全静帧、目标时长偏差。**必须自己完整看一遍成片再交付**，脚本只能查机器能查的部分。
 
-### 10. 交付
+### 11. 交付
 
 交付：成片 mp4、字幕 srt、分镜表、节点卡脚本、素材包目录。成片用 `present_files` 交付，不要用图片卡片。
 
@@ -163,6 +214,8 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 - 默认 9:16 竖版；仪式现场播放的大屏版本再出 16:9。
 - 单镜 6-12 秒为宜，超过 14 秒必须有运镜或画面变化，否则观众会划走。
 - **交付前必须跑 `qc.py --deliver` 并全绿**：授权、对口型、全静帧、目标时长四类硬校验。
+- **三道闸门必须全过再出交付版**（story / images / clips），`--force` 只给看粗效果用。
+- **动态镜必须切段生成**（默认 5 秒一段），某段不合格只重出该段，不许整条重来、更不许全片重来。
 - **3 分钟以上必须分段渲染**（`--segment-seconds 120~150`），不要指望一次跑完 40 镜。
 
 ## 参考文件
@@ -182,7 +235,9 @@ python scripts/export_jianying.py <项目目录>/project.json --check   # 结构
 | `scripts/prompt_build.py` | 按 characters/era_props/scenes 批量生成提示词，保证锚点逐字一致 |
 | `scripts/estimate.py` | 生成前的成本估算与报价参考 |
 | `scripts/lipsync.py` | 对白音轨抽取 + 外部对口型工具适配层 |
-| `scripts/render.py` | 合成出片；`--segment-seconds` 支持长片分段 |
+| `scripts/checkpoint.py` | 三道确认闸门（story/images/clips），未过不许往下走 |
+| `scripts/make_clips.py` | 动态镜按秒切段、逐段生成与验收、坏的只重出那一段 |
+| `scripts/render.py` | 合成出片；`--only` 逐镜渲、`--assemble` 只拼不重渲、`--segment-seconds` 长片分段 |
 | `scripts/qc.py` | 质检；`--deliver` 为交付级硬校验 |
 | `scripts/export_jianying.py` | 导出剪映草稿（视频/音频/字幕三轨），给客户继续改 |
 | `scripts/doctor.py` | 环境自检（Python / ffmpeg / 字体 / 滤镜） |

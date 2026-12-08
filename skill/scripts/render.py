@@ -61,8 +61,10 @@ def media_duration(path):
         with wave.open(str(path), "rb") as w:
             return w.getnframes() / float(w.getframerate())
     except Exception:
-        out = run([FF, "-i", str(path)], "probe")
-        m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", out.stderr)
+        # 注意：ffmpeg 只是探测，必然返回非 0，不能走 run()
+        p = subprocess.run([FF, "-i", str(path)], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+        m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", p.stderr or "")
         if not m:
             return 0.0
         return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
@@ -152,6 +154,135 @@ def fit_wav(src, path, dur, vol=1.0):
     return path
 
 
+def media_size(path):
+    p = subprocess.run([FF, "-i", str(path)], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    m = re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", p.stderr or "")
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+
+def build_plan(pj, root, fps, narr_delay, line_gap):
+    """排时间轴：每镜时长、帧数、字幕/配音事件。render 与 assemble 共用同一套排期。"""
+    scenes = pj.get("scenes", [])
+    if not scenes:
+        sys.exit("project.json 里没有 scenes")
+    plan = []
+    for idx, sc in enumerate(scenes, 1):
+        sid = sc.get("id") or "s%02d" % idx
+        events = []
+        cursor = narr_delay
+        notes = []
+
+        nar = sc.get("narration")
+        if nar:
+            p = root / nar
+            if p.exists() and p.stat().st_size > 1024:
+                d = media_duration(p)
+                events.append((cursor, d, sc.get("subtitle") or "", p))
+                cursor += d + line_gap
+            else:
+                notes.append("旁白缺失 %s" % nar)
+
+        for line in sc.get("dialogue", []) or []:
+            p = root / line.get("src", "")
+            if not p.exists() or p.stat().st_size <= 1024:
+                notes.append("对白缺失 %s" % line.get("src"))
+                continue
+            d = media_duration(p)
+            txt = line.get("text") or ""
+            spk = line.get("speaker") or ""
+            text = ("%s：%s" % (spk, txt)) if spk else txt
+            events.append((cursor, d, text, p))
+            cursor += d + float(line.get("gap", line_gap))
+
+        dur = sc.get("duration")
+        if dur is None:
+            dur = cursor + 0.35 if events else 4.0
+        dur = float(dur)
+        need = cursor + 0.15 if events else 0
+        if need > dur + 0.01:
+            notes.append("音轨比镜头长 %.2fs，已自动延长" % (need - dur))
+            dur = need
+        dur = max(dur, 3.0)
+        for n in notes:
+            WARN.append("%s %s" % (sid, n))
+        plan.append({"id": sid, "scene": sc, "dur": round(dur, 2),
+                     "frames": max(2, int(round(dur * fps))), "events": events})
+        log("  %-4s %-6s %5.2fs  轨道 %d" % (sid, sc.get("type", "image"), dur, len(events)))
+    return plan
+
+
+def write_srt(out_dir, plan, max_chars, max_lines):
+    def ts(t):
+        h = int(t // 3600); m = int(t % 3600 // 60); s = t % 60
+        return "%02d:%02d:%06.3f" % (h, m, s)
+
+    lines, cursor, n = [], 0.0, 0
+    for p in plan:
+        for (st, d, txt, _) in p["events"]:
+            t = wrap(txt, max_chars, max_lines)
+            if not t:
+                continue
+            n += 1
+            lines.append("%d\n%s --> %s\n%s\n" % (n, ts(cursor + st), ts(cursor + st + d), t))
+        cursor += p["dur"]
+    out = Path(out_dir) / "字幕.srt"
+    out.write_text("\n".join(lines), encoding="utf-8")
+    return out
+
+
+def assemble_from_renders(root, plan, out_dir, name, bgm, bgm_vol, fade_in, fade_out):
+    """把 renders/<id>.mp4 按镜序拼成成片，并混入 BGM。缺段直接报错，不猜。"""
+    rd = Path(root) / "renders"
+    missing = [p["id"] for p in plan if not (rd / ("%s.mp4" % p["id"])).exists()]
+    if missing:
+        sys.exit("缺少片段：%s\n先跑 render.py <project.json> --only %s"
+                 % ("、".join(missing), ",".join(missing)))
+    for p in plan:
+        f = rd / ("%s.mp4" % p["id"])
+        d = media_duration(f)
+        if abs(d - p["dur"]) > 0.35:
+            WARN.append("%s 片段实际 %.2fs 与计划 %.2fs 差得较多，字幕可能对不上"
+                        % (p["id"], d, p["dur"]))
+    sizes = dict((p["id"], media_size(rd / ("%s.mp4" % p["id"]))) for p in plan)
+    uniq = set(sizes.values())
+    if len(uniq) > 1:
+        detail = "，".join("%s=%dx%d" % (k, v[0], v[1]) for k, v in sizes.items())
+        sys.exit("片段分辨率不一致，拼不上：%s\n多半是有的段用了 --draft、有的没用。同一批请统一。"
+                 % detail)
+
+    build = Path(root) / "build"
+    build.mkdir(exist_ok=True)
+    lst = build / "renders.txt"
+    with open(lst, "w", encoding="utf-8") as f:
+        for p in plan:
+            f.write("file '%s'\n" % str(rd / ("%s.mp4" % p["id"])).replace("\\", "/"))
+    raw = build / "assemble_raw.mp4"
+    r = subprocess.run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(lst),
+                        "-c", "copy", str(raw)], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        WARN.append("片段 -c copy 拼接失败，已改用重编码拼接")
+        run([FF, "-y", "-f", "concat", "-safe", "0", "-i", str(lst),
+             "-c:v", "libx264", "-crf", "20", "-preset", "veryfast",
+             "-c:a", "aac", "-b:a", "192k", str(raw)], "concat renders")
+
+    total = media_duration(raw)
+    final = Path(out_dir) / ("%s.mp4" % name)
+    if bgm and bgm.exists():
+        fc = ("[1:a]volume=%.3f,afade=t=in:st=0:d=%.3f,afade=t=out:st=%.3f:d=%.3f[b];"
+              "[0:a][b]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.95[a]"
+              % (bgm_vol, fade_in, max(0.0, total - fade_out), fade_out))
+        run([FF, "-y", "-i", str(raw), "-stream_loop", "-1", "-i", str(bgm),
+             "-filter_complex", fc, "-map", "0:v", "-map", "[a]",
+             "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+             "-shortest", "-movflags", "+faststart", str(final)], "assemble + bgm")
+    else:
+        run([FF, "-y", "-i", str(raw), "-c", "copy", "-movflags", "+faststart",
+             str(final)], "assemble")
+    return final, round(total, 2)
+
+
 def main():
     global FF
     ap = argparse.ArgumentParser()
@@ -160,12 +291,26 @@ def main():
     ap.add_argument("--no-bgm", action="store_true")
     ap.add_argument("--segment-seconds", type=float, default=0,
                     help="按 N 秒切段渲染再拼接（长片用）。0 = 不切段")
+    ap.add_argument("--only", default="",
+                    help="只渲染指定镜（逗号分隔，如 s03,s05），输出到 renders/<id>.mp4")
+    ap.add_argument("--assemble", action="store_true",
+                    help="不重渲，把 renders/ 里的片段按镜序拼成成片并混 BGM")
+    ap.add_argument("--force", action="store_true",
+                    help="跳过确认闸门检查（checkpoint 未通过也允许出片）")
     args = ap.parse_args()
 
     FF = ffmpeg_exe()
     pj_path = Path(args.project).resolve()
     root = pj_path.parent
     pj = json.loads(pj_path.read_text(encoding="utf-8-sig"))
+
+    gates = pj.get("gates") or {}
+    if not args.force:
+        need, label = ("images", "分镜图还没确认") if args.only else ("clips", "分镜片段还没确认")
+        if (gates.get(need) or {}).get("status") != "passed":
+            sys.exit("%s（闸门 %s 未通过）。\n"
+                     "确认后执行：python checkpoint.py %s --pass %s\n"
+                     "确实要跳过：加 --force" % (label, need, args.project, need))
 
     W = int(pj.get("canvas", {}).get("width", 1080))
     H = int(pj.get("canvas", {}).get("height", 1920))
@@ -213,52 +358,32 @@ def main():
     out_dir.mkdir(exist_ok=True)
 
     # ---------- 1. 排时间轴 ----------
-    plan = []
-    for idx, sc in enumerate(scenes, 1):
-        sid = sc.get("id") or "s%02d" % idx
-        events = []
-        cursor = narr_delay
-        notes = []
-
-        nar = sc.get("narration")
-        if nar:
-            p = root / nar
-            if p.exists() and p.stat().st_size > 1024:
-                d = media_duration(p)
-                events.append((cursor, d, sc.get("subtitle") or "", p))
-                cursor += d + line_gap
-            else:
-                notes.append("旁白缺失 %s" % nar)
-
-        for line in sc.get("dialogue", []) or []:
-            p = root / line.get("src", "")
-            if not p.exists() or p.stat().st_size <= 1024:
-                notes.append("对白缺失 %s" % line.get("src"))
-                continue
-            d = media_duration(p)
-            txt = line.get("text") or ""
-            spk = line.get("speaker") or ""
-            text = ("%s：%s" % (spk, txt)) if spk else txt
-            events.append((cursor, d, text, p))
-            cursor += d + float(line.get("gap", line_gap))
-
-        dur = sc.get("duration")
-        if dur is None:
-            dur = cursor + 0.35 if events else 4.0
-        dur = float(dur)
-        need = cursor + 0.15 if events else 0
-        if need > dur + 0.01:
-            notes.append("音轨比镜头长 %.2fs，已自动延长" % (need - dur))
-            dur = need
-        dur = max(dur, 3.0)
-        for n in notes:
-            WARN.append("%s %s" % (sid, n))
-        plan.append({"id": sid, "scene": sc, "dur": round(dur, 2),
-                     "frames": max(2, int(round(dur * FPS))), "events": events})
-        log("  %-4s %-6s %5.2fs  轨道 %d" % (sid, sc.get("type", "image"), dur, len(events)))
-
+    plan = build_plan(pj, root, FPS, narr_delay, line_gap)
     total = sum(p["dur"] for p in plan)
     log("总时长 %.2f 秒，%d 镜" % (total, len(plan)))
+
+    only_ids = [x.strip() for x in (args.only or "").split(",") if x.strip()]
+    if only_ids:
+        known = [p["id"] for p in plan]
+        unknown = [x for x in only_ids if x not in known]
+        if unknown:
+            sys.exit("找不到这些镜：%s（现有：%s）" % (",".join(unknown), ",".join(known)))
+        plan = [p for p in plan if p["id"] in only_ids]
+        log("只渲染：%s，共 %.2f 秒" % (",".join(only_ids), sum(p["dur"] for p in plan)))
+
+    # ---------- 1.5 只拼片（不重渲） ----------
+    if args.assemble:
+        name = re.sub(r"[\\/:*?\"<>|]", "_", pj.get("output_name") or pj.get("title") or "life_story")
+        final, tsec = assemble_from_renders(root, plan, out_dir, name, bgm, bgm_vol,
+                                            fade_in, fade_out)
+        write_srt(out_dir, plan, max_chars, max_lines)
+        log("\n成片：%s" % final)
+        log("时长：%.2f 秒  分辨率：%dx%d" % (tsec, W, H))
+        if WARN:
+            log("\n提醒：")
+            for w in WARN:
+                log("  - " + w)
+        return
 
     # ---------- 2. 逐镜画面 ----------
     def text_clip(name, text, size, color, borderw, y_expr=None, enable=None):
@@ -396,6 +521,21 @@ def main():
                  "-c:a", "pcm_s16le", str(outa)], "audio %s" % p["id"])
             f.write("file '%s'\n" % str(outa).replace("\\", "/"))
 
+    # ---------- 3.5 逐段出片 ----------
+    if only_ids:
+        rd = root / "renders"
+        rd.mkdir(exist_ok=True)
+        for i, p in enumerate(plan):
+            out = rd / ("%s.mp4" % p["id"])
+            run([FF, "-y", "-i", str(build / "v" / ("%02d.mp4" % i)),
+                 "-i", str(build / "a" / ("%02d.wav" % i)),
+                 "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                 "-shortest", "-movflags", "+faststart", str(out)], "片段 %s" % p["id"])
+            log("  片段 %-4s %5.2fs → %s" % (p["id"], p["dur"], out))
+        log("\n共 %d 段，在 %s" % (len(plan), rd))
+        log("看完不满意就改这一镜再重跑 --only <id>；全满意后 --assemble 拼成片")
+        return
+
     # ---------- 4. 分段拼接 ----------
     # 长片一次合成容易超时/爆内存，按 --segment-seconds 切段，段内先各自混音出片，最后整体拼接。
     seg_max = float(args.segment_seconds or 0)
@@ -491,20 +631,7 @@ def main():
                 "concat parts re-encode")
 
     # ---------- 7. 字幕 ----------
-    def ts(t):
-        h = int(t // 3600); m = int(t % 3600 // 60); s = t % 60
-        return "%02d:%02d:%06.3f" % (h, m, s)
-
-    lines, cursor, n = [], 0.0, 0
-    for p in plan:
-        for (st, d, txt, _) in p["events"]:
-            t = wrap(txt, max_chars, max_lines)
-            if not t:
-                continue
-            n += 1
-            lines.append("%d\n%s --> %s\n%s\n" % (n, ts(cursor + st), ts(cursor + st + d), t))
-        cursor += p["dur"]
-    (out_dir / "字幕.srt").write_text("\n".join(lines), encoding="utf-8")
+    write_srt(out_dir, plan, max_chars, max_lines)
 
     log("\n成片：%s" % final)
     log("时长：%.2f 秒  分辨率：%dx%d" % (total, W, H))

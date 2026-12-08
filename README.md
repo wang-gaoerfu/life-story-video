@@ -54,7 +54,9 @@
 
 ---
 
-## v1.1 补齐的六块| 缺口 | 现在有什么 | 怎么用 |
+## v1.1 / v1.2 补齐的八块
+
+| 缺口 | 现在有什么 | 怎么用 |
 |---|---|---|
 | 动态镜头按秒计费，报价靠拍脑袋 | `scripts/estimate.py`：条数、秒数、字数、成本、报价参考一次算完 | `python skill/scripts/estimate.py ./项目/project.json` |
 | 对白只有"人在动"，嘴型对不上 | `scripts/lipsync.py`：抽对白音轨 + 外部工具适配层，无模型也能走手动路线 | `python skill/scripts/lipsync.py ./项目/project.json --dry-run` |
@@ -62,8 +64,11 @@
 | 跨年龄人物会漂 | `characters` + `eras` 结构化锚点，`prompt_build.py` 保证逐字一致；L1/L2/L3 三级方案 | `python skill/scripts/prompt_build.py ./项目/project.json` |
 | 商用 BGM 授权靠自觉 | `audio.bgm_license` 字段 + `qc.py --deliver` 硬校验 | `python skill/scripts/qc.py ./项目/project.json --deliver` |
 | 交付是个死文件，客户改一个字就要重渲 | `export_jianying.py`：导出视频/音频/字幕三轨的剪映草稿，客户自己拖 | `python skill/scripts/export_jianying.py ./项目/project.json` |
+| 一把梭到底，客户说"第三段不对"要全片重来 | `checkpoint.py`：故事线 / 分镜图 / 片段三道闸门，不过不许往下走 | `python skill/scripts/checkpoint.py ./项目/project.json` |
+| 一个 10 秒镜头崩了，整条作废 | `make_clips.py`：按 5-10 秒切段，逐段验收，坏的只重出那一段 | `python skill/scripts/make_clips.py ./项目/project.json --plan 5` |
+| 渲完才发现某镜不对 | `render.py --only` 逐镜渲、`--assemble` 只拼不重渲 | `python skill/scripts/render.py ./项目/project.json --only s03` |
 
-注意：这五块**代码与文档已完成，但受账号额度限制还没做整片实测**。跑通了欢迎提 Issue 反馈，跑不通更欢迎——那是这个项目最需要的东西。
+注意：这八块**代码与文档已完成，但受账号额度限制还没做整片实测**。跑通了欢迎提 Issue 反馈，跑不通更欢迎——那是这个项目最需要的东西。
 
 ---
 
@@ -75,7 +80,7 @@
 
 ```bash
 python skill/scripts/init_project.py ./_demo --title "环境自测" --demo
-python skill/scripts/render.py ./_demo/project.json --draft
+python skill/scripts/render.py ./_demo/project.json --draft --force   # --force 跳过三道确认闸门（仅自测用）
 python skill/scripts/qc.py     ./_demo/project.json
 ```
 
@@ -168,6 +173,8 @@ life-story-video/
 │       ├── estimate.py           # 成本估算与报价参考
 │       ├── lipsync.py            # 对口型：对白音轨 + 外部工具适配
 │       ├── render.py             # 渲染主程序（运镜/动态/对白/字幕/混音/分段）
+│       ├── checkpoint.py         # 三道确认闸门（story/images/clips）
+│       ├── make_clips.py         # 动态镜按秒切段、逐段验收、只重出坏段
 │       ├── qc.py                 # 自动质检（--deliver 硬校验）
 │       ├── export_jianying.py    # 导出剪映草稿，给客户继续改
 │       └── doctor.py             # 环境自检
@@ -209,6 +216,7 @@ life-story-video/
 | [08 成本与长片](docs/08-成本与长片.md) | 生成前先算钱、优惠八条、长片分段与段边界检查 |
 | [09 人物一致性](docs/09-人物一致性.md) | 三级方案（锚点/参考图/标准像）、跨年龄只改四件事、崩了怎么退 |
 | [10 导出剪映草稿](docs/10-导出剪映草稿.md) | 让客户自己在剪映里改：草稿结构、时间线映射、版本适配与 diff |
+| [11 确认闸门与分段出片](docs/11-确认闸门与分段出片.md) | 五阶段三道闸门、按 5-10 秒切片段、坏段只重出、逐镜渲染再拼 |
 
 ---
 

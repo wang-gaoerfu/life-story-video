@@ -123,5 +123,22 @@
       "card_sub": "四十四年，辛苦了。",
       "duration": 5.0
     }
-  ]
+  ],
+  "gates": {
+    "story": {
+      "status": "passed",
+      "at": "2026-12-08",
+      "note": "示例项目，闸门预置通过"
+    },
+    "images": {
+      "status": "passed",
+      "at": "2026-12-08",
+      "note": "示例项目，闸门预置通过"
+    },
+    "clips": {
+      "status": "passed",
+      "at": "2026-12-08",
+      "note": "示例项目，闸门预置通过"
+    }
+  }
 }
